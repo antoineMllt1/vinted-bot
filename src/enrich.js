@@ -1,11 +1,13 @@
 /**
  * Détails en plus pour les cartes du flux : note du vendeur (avec son pays) et photos de l'annonce.
  *
- * Deux lectures publiques de plus par annonce, que le site fait lui aussi. Pour ne pas charger
- * Vinted : une lecture à la fois, espacées d'au moins `minGapMs` ; la note d'un vendeur est gardée
- * une heure ; si trop d'annonces attendent, les suivantes partent sans détails ; au premier refus
- * (403, 429, défi), plus aucune lecture de détails pendant 30 minutes. Une carte n'attend jamais
- * plus de `timeoutMs`.
+ * Deux lectures publiques de plus par annonce, que le site fait lui aussi : le dressing du vendeur
+ * (les photos, en premier) puis son profil (la note, gardée une heure par vendeur). Vinted limite
+ * ces lectures : une à la fois, espacées d'au moins `minGapMs` ; quand des cartes attendent, la
+ * note d'un nouveau vendeur est sautée pour garder les photos ; au-delà de `maxWaiting` cartes en
+ * attente, les suivantes partent sans détails. Au premier refus (403, 429, défi), plus aucune
+ * lecture de détails pendant 30 minutes, puis reprise un tiers plus lentement (5 s au plus).
+ * Une carte n'attend jamais plus de `timeoutMs`.
  */
 
 import { sleep } from './log.js';
@@ -14,12 +16,13 @@ import { VintedError } from './vinted.js';
 const PAUSE_AFTER_REFUSAL_MS = 30 * 60_000;
 
 export class Enricher {
-  constructor({ client, log, minGapMs = 700, timeoutMs = 8000, maxWaiting = 10, sellerTtlMs = 3_600_000, now = Date.now, sleepImpl = sleep } = {}) {
+  constructor({ client, log, minGapMs = 1500, timeoutMs = 8000, maxWaiting = 8, sellerQueueLimit = 2, sellerTtlMs = 3_600_000, now = Date.now, sleepImpl = sleep } = {}) {
     this.client = client;
     this.log = log;
     this.minGapMs = minGapMs;
     this.timeoutMs = timeoutMs;
     this.maxWaiting = maxWaiting;
+    this.sellerQueueLimit = sellerQueueLimit;
     this.sellerTtlMs = sellerTtlMs;
     this.now = now;
     this.sleep = sleepImpl;
@@ -47,7 +50,8 @@ export class Enricher {
   _refused(err) {
     if (err instanceof VintedError && (err.kind === 'blocked' || err.status === 429 || err.status === 403)) {
       this.pausedUntil = this.now() + PAUSE_AFTER_REFUSAL_MS;
-      this.log?.warn(`Détails des annonces (photos, note du vendeur) : Vinted refuse (${err.message}). Pause de 30 min, les cartes partent sans ces détails.`);
+      this.minGapMs = Math.min(5000, Math.round(this.minGapMs * 1.33));
+      this.log?.warn(`Détails des annonces (photos, note du vendeur) : Vinted refuse (${err.message}). Pause de 30 min, les cartes partent sans ces détails ; ensuite une lecture toutes les ${(this.minGapMs / 1000).toFixed(1).replace('.', ',')} s.`);
       return true;
     }
     return false;
@@ -56,6 +60,8 @@ export class Enricher {
   async _seller(id) {
     const hit = this.sellers.get(id);
     if (hit && this.now() - hit.at < this.sellerTtlMs) return hit.profile;
+    // Des cartes attendent : les photos d'abord, la note d'un nouveau vendeur attendra.
+    if (this.waiting > this.sellerQueueLimit) return null;
     const profile = await this._call(() => this.client.sellerProfile(id));
     this.sellers.set(id, { at: this.now(), profile });
     if (this.sellers.size > 2000) this.sellers.delete(this.sellers.keys().next().value);
@@ -74,8 +80,8 @@ export class Enricher {
     const work = (async () => {
       const out = { photos: [], seller: null };
       try {
-        out.seller = await this._seller(item.sellerId);
         out.photos = await this._call(() => this.client.itemPhotos(item.sellerId, item.id));
+        out.seller = await this._seller(item.sellerId);
       } catch (err) {
         if (!this._refused(err)) {
           this.stats.errors++;
