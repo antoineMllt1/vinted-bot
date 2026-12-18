@@ -14,7 +14,7 @@ import { VintedError } from './vinted.js';
 const PAUSE_AFTER_REFUSAL_MS = 30 * 60_000;
 
 export class Enricher {
-  constructor({ client, log, minGapMs = 1500, timeoutMs = 6000, maxWaiting = 4, sellerTtlMs = 3_600_000, now = Date.now, sleepImpl = sleep } = {}) {
+  constructor({ client, log, minGapMs = 700, timeoutMs = 8000, maxWaiting = 10, sellerTtlMs = 3_600_000, now = Date.now, sleepImpl = sleep } = {}) {
     this.client = client;
     this.log = log;
     this.minGapMs = minGapMs;

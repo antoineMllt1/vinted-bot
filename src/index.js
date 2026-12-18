@@ -685,9 +685,9 @@ async function cmdRun({ dryRun }) {
     const s = engine.summary();
     const d = (k) => s[k] - last[k];
     log.info(
-      `Bilan 5 min : ${d('requests')} requêtes, ${d('fresh')} nouvelle(s) annonce(s) sous le seuil, ${d('notified')} notifiée(s), ${d('tooOld')} écartée(s) car trop anciennes, ${d('errors')} erreur(s). Cycle ~${s.cycleSeconds} s, ~${s.idRate} annonces/s publiées sur Vinted.${s.references ? ` Prix moyens prêts : ${s.referencesReady}/${s.references}.` : ''}`,
+      `Bilan 5 min : ${d('requests')} requêtes${enricher ? ` (+ détails : ${enricher.stats.enriched - (last.enriched ?? 0)} carte(s) complète(s), ${enricher.stats.skipped - (last.skipped ?? 0)} sans détails)` : ''}, ${d('fresh')} nouvelle(s) annonce(s) sous le seuil, ${d('notified')} notifiée(s), ${d('tooOld')} écartée(s) car trop anciennes, ${d('errors')} erreur(s). Cycle ~${s.cycleSeconds} s, ~${s.idRate} annonces/s publiées sur Vinted.${s.references ? ` Prix moyens prêts : ${s.referencesReady}/${s.references}.` : ''}`,
     );
-    last = { ...engine.counters };
+    last = { ...engine.counters, ...(enricher ? { enriched: enricher.stats.enriched, skipped: enricher.stats.skipped } : {}) };
   }, STATS_EVERY_MS);
   statsTimer.unref();
 
