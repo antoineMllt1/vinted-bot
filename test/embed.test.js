@@ -30,7 +30,7 @@ test('carte du flux : drapeau, étoiles et nombre d\'avis, galerie de 4 photos a
   const photos = ['https://img/1.jpg', 'https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg', 'https://img/5.jpg'];
   const extra = { photos, seller: { rating: 4.9, feedbackCount: 65, country: 'IT' } };
   const e = buildListingEmbed(seg, item, { reference: null, discount: null, sample: 0, detectedAt: at, postedAt: at }, extra);
-  assert.equal(e.author.name, `${flagOf('IT')} portici · ★★★★★ (65)`);
+  assert.equal(e.author.name, `${flagOf('IT')} portici · ★★★★★ 4,9/5 (65 avis)`);
   assert.equal(e.image.url, 'https://img/1.jpg');
   const more = buildPhotoEmbeds(item, extra);
   assert.deepEqual(more.map((x) => x.image.url), ['https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg']);

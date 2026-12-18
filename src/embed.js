@@ -36,7 +36,10 @@ function sellerLine(item, seller) {
   const parts = [[flagOf(seller?.country), item.seller].filter(Boolean).join(' ')];
   if (item.business) parts.push('pro');
   if (seller) {
-    parts.push(seller.feedbackCount > 0 && Number.isFinite(seller.rating) ? `${starsOf(seller.rating)} (${seller.feedbackCount})` : 'aucun avis');
+    if (seller.feedbackCount > 0 && Number.isFinite(seller.rating)) {
+      const note = seller.rating.toFixed(1).replace('.', ',');
+      parts.push(`${starsOf(seller.rating)} ${note}/5 (${seller.feedbackCount} avis)`);
+    } else parts.push('aucun avis');
   }
   return clamp(parts.join(' · '), 256);
 }
