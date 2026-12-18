@@ -183,10 +183,12 @@ async function setup(t, { searchBrand } = {}) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(join(dir, 'config.json'), JSON.stringify(base()), 'utf8');
   const calls = [];
+  const history = [];
   let nextId = 100;
   const fetchImpl = async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method: init.method, path: url.replace('https://discord.com/api/v10', ''), body, auth: init.headers.Authorization });
+    if (init.method === 'GET') return { ok: true, status: 200, text: async () => JSON.stringify(history) };
     return { ok: true, status: 200, text: async () => JSON.stringify({ id: String(nextId++) }) };
   };
   const store = { meta: {}, setMeta(k, v) { this.meta[k] = v; } };
@@ -208,13 +210,13 @@ async function setup(t, { searchBrand } = {}) {
     member: { permissions: '32', user: { username: 'antoine' } }, data, ...over,
   });
   const config = async () => JSON.parse(await readFile(join(dir, 'config.json'), 'utf8'));
-  return { panel, calls, store, click, config, changes: () => changes };
+  return { panel, calls, store, click, config, history, changes: () => changes };
 }
 
 test('au démarrage : poste les deux messages une fois, puis les modifie', async (t) => {
   const { panel, calls, store } = await setup(t);
   await panel.start();
-  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['POST /channels/42/messages', 'POST /channels/42/messages']);
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['GET /channels/42/messages?limit=50', 'POST /channels/42/messages', 'POST /channels/42/messages']);
   assert.ok(calls.every((c) => c.auth === 'Bot jeton-de-test'));
   assert.deepEqual(store.meta.controlPanel, { channelId: '42', mainId: '100', brandsId: '101' });
   assert.equal(panel.gateway.started, true);
@@ -280,4 +282,17 @@ test('ajouter une marque : cherche sur Vinted, écrit, confirme en privé ; inco
   await panel.handle(modal('Inconnue'));
   assert.match(calls.at(-1).body.content, /introuvable/);
   assert.equal(feedOf(await config()).brands.length, 4);
+});
+
+test('mémoire vide : réutilise les messages de réglages déjà présents dans le salon', async (t) => {
+  const { panel, calls, store, history } = await setup(t);
+  history.push(
+    { id: '900', author: { bot: false }, components: [{ components: [{ custom_id: IDS.discount }] }] },
+    { id: '901', author: { bot: true }, components: [{ components: [{ custom_id: `${IDS.brands}0` }] }] },
+    { id: '902', author: { bot: true }, components: [{ components: [{ custom_id: IDS.discount }] }] },
+    { id: '903', author: { bot: true }, components: [] },
+  );
+  await panel.publish();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['GET /channels/42/messages?limit=50', 'PATCH /channels/42/messages/902', 'PATCH /channels/42/messages/901']);
+  assert.deepEqual(store.meta.controlPanel, { channelId: '42', mainId: '902', brandsId: '901' });
 });

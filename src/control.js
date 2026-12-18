@@ -481,11 +481,32 @@ export class ControlPanel {
     return { presets: this.presets, status: this.getStatus(), note: this.note };
   }
 
+  /**
+   * Mémoire vide (nouvel hébergement, disque remis à zéro) : retrouve dans le salon les messages
+   * de réglages déjà postés, pour les réutiliser au lieu d'en afficher une seconde série.
+   */
+  async _adopt() {
+    const found = {};
+    try {
+      const messages = await this._api('GET', `/channels/${this.channelId}/messages?limit=50`);
+      for (const m of Array.isArray(messages) ? messages : []) {
+        if (!m.author?.bot) continue;
+        const first = m.components?.[0]?.components?.[0]?.custom_id ?? '';
+        if (first === IDS.discount) found.mainId ??= m.id;
+        else if (first.startsWith(IDS.brands)) found.brandsId ??= m.id;
+      }
+    } catch {
+      /* pas le droit de lire l'historique : on postera de nouveaux messages */
+    }
+    return found;
+  }
+
   /** Poste les deux messages du salon, ou met à jour ceux qui existent déjà. */
   async publish() {
     const raw = await readRawConfig(this.root);
     const saved = this.store.meta.controlPanel;
     const ids = saved?.channelId === this.channelId ? { ...saved } : { channelId: this.channelId };
+    if (!ids.mainId && !ids.brandsId) Object.assign(ids, await this._adopt());
     const put = async (key, body) => {
       if (ids[key]) {
         try {
