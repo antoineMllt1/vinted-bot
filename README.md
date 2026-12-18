@@ -185,10 +185,9 @@ salon, ajouter des marques, activer le salon de réglages ou héberger le bot :
 
 ## À propos
 
-Projet personnel réalisé en décembre 2026 avec [Claude Code](https://claude.com/claude-code), un
-assistant de programmation. J'ai défini le besoin, tranché les choix (vitesse, annonces fraîches
-uniquement, seuil de remise, réglages depuis Discord, hébergement en ligne) et testé le bot en
-conditions réelles.
+Projet personnel réalisé en décembre 2026. J'ai défini le besoin, tranché les choix (vitesse,
+annonces fraîches uniquement, seuil de remise, réglages depuis Discord, hébergement en ligne) et
+testé le bot en conditions réelles.
 
 <details>
 <summary>English summary</summary>
