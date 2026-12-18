@@ -110,63 +110,114 @@
       "categories": [
         {
           "label": "T-shirt (Hommes)",
-          "ids": [77, 584]
+          "ids": [
+            77,
+            584
+          ]
         },
         {
           "label": "T-shirt (Femmes)",
-          "ids": [221, 576]
+          "ids": [
+            221,
+            576
+          ]
         },
         {
           "label": "Polo (Hommes)",
-          "ids": [5492]
+          "ids": [
+            5492
+          ]
         },
         {
           "label": "Sweat (Hommes)",
-          "ids": [264, 267, 585, 1811, 1812, 1814]
+          "ids": [
+            264,
+            267,
+            585,
+            1811,
+            1812,
+            1814
+          ]
         },
         {
           "label": "Sweat (Femmes)",
-          "ids": [192, 196, 577, 1066]
+          "ids": [
+            192,
+            196,
+            577,
+            1066
+          ]
         },
         {
           "label": "Pull (Hommes)",
-          "ids": [265, 266, 1813, 1815]
+          "ids": [
+            265,
+            266,
+            1813,
+            1815
+          ]
         },
         {
           "label": "Pull (Femmes)",
-          "ids": [190, 191, 194, 529]
+          "ids": [
+            190,
+            191,
+            194,
+            529
+          ]
         },
         {
           "label": "Veste (Hommes)",
-          "ids": [581, 1206]
+          "ids": [
+            581,
+            1206
+          ]
         },
         {
           "label": "Veste (Femmes)",
-          "ids": [571, 1037]
+          "ids": [
+            571,
+            1037
+          ]
         },
         {
           "label": "Jogging (Hommes)",
-          "ids": [583, 1821]
+          "ids": [
+            583,
+            1821
+          ]
         },
         {
           "label": "Jogging (Femmes)",
-          "ids": [573]
+          "ids": [
+            573
+          ]
         },
         {
           "label": "Jean (Hommes)",
-          "ids": [257]
+          "ids": [
+            257
+          ]
         },
         {
           "label": "Jean (Femmes)",
-          "ids": [183]
+          "ids": [
+            183
+          ]
         },
         {
           "label": "Baskets (Hommes)",
-          "ids": [1242, 1452]
+          "ids": [
+            1242,
+            1452
+          ]
         },
         {
           "label": "Baskets (Femmes)",
-          "ids": [2630, 2632]
+          "ids": [
+            2630,
+            2632
+          ]
         }
       ],
       "channels": [
@@ -184,6 +235,57 @@
             "Polo Ralph Lauren"
           ],
           "webhookEnv": "DISCORD_WEBHOOK_RALPH_LAUREN"
+        },
+        {
+          "name": "carhartt",
+          "brands": [
+            "Carhartt",
+            "Carhartt WIP"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_CARHARTT"
+        },
+        {
+          "name": "the-north-face",
+          "brands": [
+            "The North Face"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_THE_NORTH_FACE"
+        },
+        {
+          "name": "stone-island",
+          "brands": [
+            "Stone Island",
+            "C.P. Company"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_STONE_ISLAND"
+        },
+        {
+          "name": "arcteryx",
+          "brands": [
+            "Arc'teryx"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_ARCTERYX"
+        },
+        {
+          "name": "new-balance",
+          "brands": [
+            "New Balance"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_NEW_BALANCE"
+        },
+        {
+          "name": "lacoste",
+          "brands": [
+            "Lacoste"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_LACOSTE"
+        },
+        {
+          "name": "jordan",
+          "brands": [
+            "Jordan"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_JORDAN"
         }
       ]
     },
@@ -195,30 +297,186 @@
       "categories": [
         {
           "label": "T-shirt (Hommes)",
-          "ids": [77, 584]
+          "ids": [
+            77,
+            584
+          ]
         },
         {
           "label": "T-shirt (Femmes)",
-          "ids": [221, 576]
+          "ids": [
+            221,
+            576
+          ]
         },
         {
           "label": "Sweat (Hommes)",
-          "ids": [264, 267, 585, 1811, 1812, 1814]
+          "ids": [
+            264,
+            267,
+            585,
+            1811,
+            1812,
+            1814
+          ]
         },
         {
           "label": "Sweat (Femmes)",
-          "ids": [192, 196, 577, 1066]
+          "ids": [
+            192,
+            196,
+            577,
+            1066
+          ]
         },
         {
           "label": "Jogging (Hommes)",
-          "ids": [583, 1821]
+          "ids": [
+            583,
+            1821
+          ]
         },
         {
           "label": "Jogging (Femmes)",
-          "ids": [573]
+          "ids": [
+            573
+          ]
         }
       ],
       "enabled": false
+    },
+    {
+      "name": "Under Armour",
+      "discount": 20,
+      "categories": [
+        {
+          "label": "T-shirt (Hommes)",
+          "ids": [
+            77,
+            584
+          ]
+        },
+        {
+          "label": "T-shirt (Femmes)",
+          "ids": [
+            221,
+            576
+          ]
+        },
+        {
+          "label": "Polo (Hommes)",
+          "ids": [
+            5492
+          ]
+        },
+        {
+          "label": "Sweat (Hommes)",
+          "ids": [
+            264,
+            267,
+            585,
+            1811,
+            1812,
+            1814
+          ]
+        },
+        {
+          "label": "Sweat (Femmes)",
+          "ids": [
+            192,
+            196,
+            577,
+            1066
+          ]
+        },
+        {
+          "label": "Pull (Hommes)",
+          "ids": [
+            265,
+            266,
+            1813,
+            1815
+          ]
+        },
+        {
+          "label": "Pull (Femmes)",
+          "ids": [
+            190,
+            191,
+            194,
+            529
+          ]
+        },
+        {
+          "label": "Veste (Hommes)",
+          "ids": [
+            581,
+            1206
+          ]
+        },
+        {
+          "label": "Veste (Femmes)",
+          "ids": [
+            571,
+            1037
+          ]
+        },
+        {
+          "label": "Jogging (Hommes)",
+          "ids": [
+            583,
+            1821
+          ]
+        },
+        {
+          "label": "Jogging (Femmes)",
+          "ids": [
+            573
+          ]
+        },
+        {
+          "label": "Jean (Hommes)",
+          "ids": [
+            257
+          ]
+        },
+        {
+          "label": "Jean (Femmes)",
+          "ids": [
+            183
+          ]
+        },
+        {
+          "label": "Baskets (Hommes)",
+          "ids": [
+            1242,
+            1452
+          ]
+        },
+        {
+          "label": "Baskets (Femmes)",
+          "ids": [
+            2630,
+            2632
+          ]
+        }
+      ],
+      "brands": [
+        {
+          "name": "Under Armour",
+          "id": 52035
+        }
+      ],
+      "mainChannel": false,
+      "channels": [
+        {
+          "name": "under-armour",
+          "brands": [
+            "Under Armour"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_UNDER_ARMOUR"
+        }
+      ]
     },
     {
       "name": "Flux",
@@ -246,20 +504,6 @@
       "categories": [],
       "channels": [
         {
-          "name": "nike",
-          "brands": [
-            "Nike"
-          ],
-          "webhookEnv": "DISCORD_WEBHOOK_NIKE"
-        },
-        {
-          "name": "under-armour",
-          "brands": [
-            "Under Armour"
-          ],
-          "channelEnv": "DISCORD_CHANNEL_UNDER_ARMOUR"
-        },
-        {
           "name": "saya-nike",
           "brands": [
             "Nike"
@@ -281,6 +525,10 @@
           ],
           "channelEnv": "DISCORD_CHANNEL_SAYA_TOUT"
         }
+      ],
+      "dropChannels": [
+        "nike",
+        "under-armour"
       ]
     }
   ],

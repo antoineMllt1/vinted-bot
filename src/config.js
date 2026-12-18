@@ -109,7 +109,12 @@ function parseBrands(f, where) {
 function parseFeed(f, i, names, env = {}) {
   const where = `feeds[${i}]`;
   if (!f || typeof f !== 'object' || Array.isArray(f)) throw new ConfigError(`${where} doit être un objet.`);
-  const brands = parseBrands(f, where);
+  // « source » : feed dérivé (flux perso d'un VIP). Il ne fait aucune recherche sur Vinted : il trie
+  // les cartes déjà trouvées par le feed nommé (ses marques, ses seuils), selon ses propres filtres.
+  const source = typeof f.source === 'string' ? f.source.trim() : '';
+  if (f.source !== undefined && f.source !== null && !source) throw new ConfigError(`${where}.source doit être le nom d'un autre feed.`);
+  const ownBrands = f.brands !== undefined || f.brand !== undefined || f.brandId !== undefined;
+  const brands = source && !ownBrands ? [] : parseBrands(f, where);
   const fallbackName = brands.length === 1 ? brands[0].name || `Marque ${brands[0].id}` : `Feed ${i + 1}`;
   const name = typeof f.name === 'string' && f.name.trim() ? f.name.trim() : fallbackName;
   if (names.has(name.toLowerCase())) throw new ConfigError(`Deux feeds portent le même nom « ${name} ».`);
@@ -117,7 +122,9 @@ function parseFeed(f, i, names, env = {}) {
 
   // Sans catégorie : toutes les annonces de la marque, quel que soit le rayon. Possible seulement
   // en mode « toutes les annonces » (remise 0) : un prix moyen n'a de sens que dans un rayon donné.
-  const discount = parseDiscount(f.discount, `${where}.discount`);
+  // Un feed dérivé n'a pas de remise à lui : il hérite du seuil de sa source (et peut l'affiner).
+  const discount = source ? 0 : parseDiscount(f.discount, `${where}.discount`);
+  const minDiscount = f.minDiscount === undefined || f.minDiscount === null || f.minDiscount === 0 ? 0 : parseDiscount(f.minDiscount, `${where}.minDiscount`);
   const noCategories = f.categories === undefined || (Array.isArray(f.categories) && f.categories.length === 0);
   if (noCategories && discount !== 0) {
     throw new ConfigError(`${where}.categories doit lister au moins une catégorie (identifiants Vinted), sauf en mode « toutes les annonces » (discount 0).`);
@@ -176,8 +183,12 @@ function parseFeed(f, i, names, env = {}) {
 
   return {
     name,
+    source,
+    minDiscount,
     brands,
     channels,
+    // Salons du bot remplis d'après les variables d'environnement d'un VIP (jamais écrits dans config.json).
+    channelIds: [],
     conditions,
     disabledBrands: wordList(f.disabledBrands, `${where}.disabledBrands`),
     enabled: f.enabled !== false,
@@ -213,10 +224,64 @@ export function parseConfig(raw, env = {}) {
   if (!Array.isArray(raw.feeds)) throw new ConfigError('config.json doit contenir une liste "feeds".');
   const names = new Set();
   const feeds = raw.feeds.map((f, i) => parseFeed(f, i, names, env));
+  for (const f of feeds) {
+    if (!f.source) continue;
+    if (normalize(f.source) === normalize(f.name)) throw new ConfigError(`Le feed « ${f.name} » ne peut pas se reprendre lui-même ("source").`);
+    const src = feeds.find((x) => normalize(x.name) === normalize(f.source));
+    if (src?.source) {
+      throw new ConfigError(`Le feed « ${f.name} » reprend « ${src.name} », qui reprend lui-même un autre feed : sa source doit faire ses propres recherches.`);
+    }
+  }
+
+  // Flux gratuit : copie retardée des cartes d'un feed (par défaut le premier feed actif).
+  const free = raw.free ?? {};
+  if (typeof free !== 'object' || Array.isArray(free)) throw new ConfigError('"free" doit être un objet, par exemple { "delayMinutes": 5 }.');
+  if (free.feed !== undefined && typeof free.feed !== 'string') throw new ConfigError('free.feed doit être le nom d\'un feed.');
+
+  // Flux perso : salon de réglages de l'ancien flux (DISCORD_FLUX_CONTROL_CHANNEL_ID), puis un par VIP.
+  const { vips, problems } = vipsFromEnv(env);
+  for (const f of feeds) {
+    const vip = vips.find((v) => normalize(v.feedName) === normalize(f.name));
+    if (!vip) continue;
+    f.channelIds = vip.channelIds;
+    // Le rythme « prioritaire » (une requête sur deux) est réservé aux flux existants : un VIP qui
+    // ferait ses propres recherches passe dans la rotation normale et ne ralentit pas les autres.
+    if (f.fast) {
+      f.fast = false;
+      problems.push(`Feed « ${f.name} » : "fast" est ignoré pour un VIP (le rythme prioritaire reste aux flux existants).`);
+    }
+  }
+  const fluxPanels = [];
+  const usedChannels = new Set([String(env.DISCORD_CONTROL_CHANNEL_ID || '').trim()].filter(Boolean));
+  const addPanel = (panel) => {
+    if (usedChannels.has(panel.channelId)) {
+      problems.push(`Le salon ${panel.channelId} sert déjà de salon de réglages : celui du feed « ${panel.feedName} » est ignoré.`);
+      return;
+    }
+    usedChannels.add(panel.channelId);
+    fluxPanels.push(panel);
+  };
+  const legacy = String(env.DISCORD_FLUX_CONTROL_CHANNEL_ID || '').trim();
+  if (legacy) addPanel({ feedName: env.FLUX_FEED_NAME || 'Flux', channelId: legacy, metaKey: 'fluxPanel' });
+  for (const v of vips) if (v.controlChannelId) addPanel({ feedName: v.feedName, channelId: v.controlChannelId, metaKey: `fluxPanel:${v.key}` });
 
   return {
     feeds: feeds.filter((f) => f.enabled),
     disabled: feeds.filter((f) => !f.enabled).map((f) => f.name),
+    free: {
+      feed: typeof free.feed === 'string' ? free.feed.trim() : '',
+      delayMinutes: num(free.delayMinutes, 5, { min: 1, max: 120, name: 'free.delayMinutes' }),
+      perHour: num(free.perHour, 20, { min: 0, max: 600, name: 'free.perHour' }),
+      // Remise à partir de laquelle une carte reste réservée aux clients (0 = aucune réservée).
+      reserveDiscount: free.reserveDiscount === 0 ? 0 : parseDiscount(free.reserveDiscount ?? 40, 'free.reserveDiscount'),
+      teaserEveryMinutes: num(free.teaserEveryMinutes, 60, { min: 0, max: 1440, name: 'free.teaserEveryMinutes' }),
+      teaserText: typeof free.teaserText === 'string' ? free.teaserText.trim().slice(0, 1000) : '',
+      maxPending: num(free.maxPending, 1000, { min: 50, max: 20000, name: 'free.maxPending' }),
+    },
+    vipTemplate: typeof raw.vipTemplate === 'string' ? raw.vipTemplate.trim() : '',
+    vips,
+    fluxPanels,
+    problems,
     requestIntervalMs: num(env.REQUEST_INTERVAL_MS ?? raw.requestIntervalMs, 1000, {
       min: 250,
       max: 3_600_000,
@@ -242,8 +307,95 @@ export function parseConfig(raw, env = {}) {
       channelId: env.DISCORD_CHANNEL_ID || '',
       threadId: env.DISCORD_THREAD_ID || '',
       controlChannelId: env.DISCORD_CONTROL_CHANNEL_ID || '',
+      freeChannelId: String(env.DISCORD_CHANNEL_FREE || '').trim(),
     },
   };
+}
+
+const DISCORD_ID = /^\d{15,22}$/;
+
+/** « CLIENT_1 » → « Client 1 » : nom lisible tiré du nom de la variable. */
+const vipLabel = (key) =>
+  key
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(' ');
+
+/** Nom du feed d'un VIP dans config.json. */
+export const vipFeedName = (label) => `VIP ${label}`;
+
+/**
+ * VIP déclarés par variables d'environnement, deux par VIP (le nom est libre, en majuscules) :
+ *   DISCORD_VIP_<NOM>_CONTROL_CHANNEL_ID  salon de réglages du VIP
+ *   DISCORD_VIP_<NOM>_CHANNEL_ID          salon(s) où arrivent ses cartes (séparés par des virgules)
+ * Les numéros de salon restent ainsi hors des fichiers suivis par git.
+ * @returns {{vips: {key: string, name: string, feedName: string, controlChannelId: string, channelIds: string[]}[], problems: string[]}}
+ */
+export function vipsFromEnv(env = {}) {
+  const byKey = new Map();
+  const problems = [];
+  for (const [variable, value] of Object.entries(env)) {
+    const m = /^DISCORD_VIP_([A-Z0-9_]+?)_(CONTROL_CHANNEL_ID|CHANNEL_ID)$/.exec(variable);
+    if (!m) continue;
+    const ids = String(value ?? '')
+      .split(/[\s,;]+/)
+      .filter(Boolean);
+    if (!ids.length) continue;
+    const bad = ids.filter((id) => !DISCORD_ID.test(id));
+    if (bad.length) {
+      problems.push(`${variable} : « ${bad.join(', ')} » n'est pas un numéro de salon Discord (clic droit sur le salon > Copier l'identifiant).`);
+      continue;
+    }
+    const key = m[1];
+    const vip = byKey.get(key) ?? { key, name: vipLabel(key), feedName: vipFeedName(vipLabel(key)), controlChannelId: '', channelIds: [] };
+    byKey.set(key, vip);
+    if (m[2] === 'CONTROL_CHANNEL_ID') {
+      if (ids.length > 1) problems.push(`${variable} : un seul salon de réglages par VIP (le premier est gardé).`);
+      vip.controlChannelId = ids[0];
+    } else vip.channelIds = [...new Set(ids)];
+  }
+  const vips = [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+  for (const v of vips) {
+    if (!v.controlChannelId) problems.push(`VIP « ${v.name} » : DISCORD_VIP_${v.key}_CONTROL_CHANNEL_ID manque, il ne pourra pas régler son flux.`);
+    if (!v.channelIds.length) problems.push(`VIP « ${v.name} » : DISCORD_VIP_${v.key}_CHANNEL_ID manque, ses cartes n'arrivent nulle part.`);
+    if (v.channelIds.includes(v.controlChannelId)) problems.push(`VIP « ${v.name} » : le salon de réglages et le salon de flux doivent être différents.`);
+  }
+  return { vips, problems };
+}
+
+/**
+ * Feeds dérivés (« source ») : pas de recherche Vinted à eux, seulement des filtres appliqués aux
+ * cartes de leur source. Même forme qu'un segment, pour l'aiguillage vers Discord.
+ */
+export function buildDerived(feeds) {
+  return feeds
+    .filter((f) => f.source)
+    .map((feed) => ({
+      key: `derived:${createHash('sha1').update(normalize(feed.name)).digest('hex').slice(0, 12)}`,
+      derived: true,
+      feedName: feed.name,
+      source: feed.source,
+      label: feed.categories.length ? feed.categories.map((c) => c.label).filter(Boolean).join(' + ') || `${feed.categories.length} catégorie(s)` : 'toutes catégories',
+      brandIds: [],
+      brands: [],
+      catalogIds: [...new Set(feed.categories.flatMap((c) => c.ids))],
+      minDiscount: feed.minDiscount,
+      sizes: feed.sizes,
+      minPrice: feed.minPrice,
+      maxPrice: feed.maxPrice,
+      exclude: feed.exclude,
+      include: feed.include,
+      mention: feed.mention,
+      // Jamais dans le salon principal : seulement les salons du VIP (ou ceux écrits dans le feed).
+      mainChannel: Boolean(feed.webhookUrl || feed.channelId) && feed.mainChannel,
+      webhookUrl: feed.webhookUrl,
+      channelId: feed.channelId,
+      channelIds: feed.channelIds,
+      channels: feed.channels,
+      mutedBrands: feed.disabledBrands.map(normalize),
+      conditions: feed.conditions.map((id) => normalize(STATUSES[id])),
+    }));
 }
 
 /**
@@ -274,6 +426,7 @@ export function buildSegments(feeds, { labelFor } = {}) {
       mention: feed.mention,
       webhookUrl: feed.webhookUrl,
       channelId: feed.channelId,
+      channelIds: feed.channelIds ?? [],
       channels: feed.channels,
       mutedBrands: feed.disabledBrands.map(normalize),
       conditions: feed.conditions.map((id) => normalize(STATUSES[id])),
@@ -283,6 +436,7 @@ export function buildSegments(feeds, { labelFor } = {}) {
   const labelOf = (cat) => cat.label || labelFor?.(cat.ids) || `catégories ${cat.ids.join(', ')}`;
 
   for (const feed of feeds) {
+    if (feed.source) continue; // feed dérivé : aucune recherche à lui (voir buildDerived)
     const brands = feed.brands.filter((b) => b.id);
     if (!brands.length) continue;
     if (feed.discount === 0) {
@@ -365,22 +519,38 @@ export function mergeSeedFeeds(live, seed) {
   });
   // Un salon par marque ajouté au fichier de départ (nom encore absent en ligne) rejoint le feed en
   // ligne sans toucher à ses autres réglages : les salons ne se règlent pas depuis Discord.
+  // Un salon listé dans « dropChannels » du fichier de départ est retiré du feed en ligne, sans
+  // toucher à ses autres réglages : c'est ainsi qu'on sort un salon d'un flux réglé depuis Discord.
+  const channelsDropped = [];
+  const kept = feeds.map((f) => {
+    const s = seedFeeds.find((x) => typeof f?.name === 'string' && lower(x.name) === lower(f.name));
+    if (!s || !Array.isArray(s.dropChannels) || !Array.isArray(f.channels)) return f;
+    const drop = new Set(s.dropChannels.filter((n) => typeof n === 'string').map(lower));
+    const channels = f.channels.filter((c) => !drop.has(lower(String(c?.name ?? ''))));
+    if (channels.length === f.channels.length) return f;
+    channelsDropped.push(...f.channels.filter((c) => !channels.includes(c)).map((c) => `${f.name} → ${c.name}`));
+    return { ...f, channels };
+  });
   const channelsAdded = [];
-  const merged = feeds.map((f) => {
+  const merged = kept.map((f) => {
     const s = seedFeeds.find((x) => typeof f?.name === 'string' && lower(x.name) === lower(f.name));
     if (!s || !Array.isArray(s.channels) || replaced.includes(s.name.trim())) return f;
     const have = new Set((Array.isArray(f.channels) ? f.channels : []).map((c) => lower(String(c?.name ?? ''))));
-    const extra = s.channels.filter((c) => c && typeof c.name === 'string' && !have.has(lower(c.name)));
+    const dropped = new Set((Array.isArray(s.dropChannels) ? s.dropChannels : []).filter((n) => typeof n === 'string').map(lower));
+    const extra = s.channels.filter((c) => c && typeof c.name === 'string' && !have.has(lower(c.name)) && !dropped.has(lower(c.name)));
     if (!extra.length) return f;
     channelsAdded.push(...extra.map((c) => `${f.name} → ${c.name}`));
     return { ...f, channels: [...(Array.isArray(f.channels) ? f.channels : []), ...structuredClone(extra)] };
   });
-  if (!toAdd.length && !replaced.length && !channelsAdded.length && names.length === known.length) return { raw: live, added: [], replaced: [], channelsAdded: [] };
+  if (!toAdd.length && !replaced.length && !channelsAdded.length && !channelsDropped.length && names.length === known.length) {
+    return { raw: live, added: [], replaced: [], channelsAdded: [], channelsDropped: [] };
+  }
   return {
     raw: { ...live, feeds: [...merged, ...structuredClone(toAdd)], seededFeeds: names },
     added: toAdd.map((f) => f.name.trim()),
     replaced,
     channelsAdded,
+    channelsDropped,
   };
 }
 

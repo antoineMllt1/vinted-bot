@@ -71,7 +71,20 @@ Autres commandes : `node . feeds` (liste), `node . remove-feed --name "Ralph Lau
 Chaque annonce part dans le salon principal (`DISCORD_WEBHOOK_URL`) **et** dans le salon de sa marque.
 `webhookEnv` est le nom de la ligne du fichier `.env` qui contient l'adresse du webhook de ce salon.
 Sans webhook, `"channelEnv": "DISCORD_CHANNEL_..."` désigne l'identifiant d'un salon où le bot Discord
-écrit lui-même (il lui faut alors `DISCORD_BOT_TOKEN`).
+écrit lui-même (il lui faut alors `DISCORD_BOT_TOKEN`). Un salon dont la variable est absente est
+simplement ignoré : on peut donc préparer les salons dans `config.json` et les activer un par un.
+
+Les réglages de départ prévoient ainsi Carhartt, The North Face, Stone Island (avec C.P. Company),
+Arc'teryx, New Balance, Lacoste et Jordan sur le feed « Revente » (variables `DISCORD_CHANNEL_CARHARTT`,
+`DISCORD_CHANNEL_THE_NORTH_FACE`, `DISCORD_CHANNEL_STONE_ISLAND`, `DISCORD_CHANNEL_ARCTERYX`,
+`DISCORD_CHANNEL_NEW_BALANCE`, `DISCORD_CHANNEL_LACOSTE`, `DISCORD_CHANNEL_JORDAN`), et un feed
+« Under Armour » qui alimente `DISCORD_CHANNEL_UNDER_ARMOUR`. Ces salons sont ajoutés aux réglages
+en ligne au démarrage suivant, sans toucher au reste.
+
+**Retirer un salon d'un feed en ligne.** Dans `config.seed.json`, `"dropChannels": ["nike"]` sur un
+feed retire de ce feed en ligne le salon nommé `nike` au démarrage suivant, sans toucher à ses autres
+réglages. C'est ce qui sépare un flux perso des salons communs : ses cartes, filtrées par ses propres
+réglages et cherchées en priorité, ne partent plus que dans ses salons à lui.
 
 **Un flux complet, le plus vite possible.** Un deuxième feed peut poster toutes les nouvelles annonces
 d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
@@ -130,6 +143,84 @@ Les alertes continuent de passer par les webhooks.
 
 Pour laisser tourner le bot : double-clique sur `start-bot.cmd` (il se relance tout seul en cas d'arrêt).
 
+## Ajouter un VIP (un salon privé où il règle son propre flux)
+
+Un VIP reçoit **en direct** les bonnes affaires du flux principal (le premier feed actif, celui du salon
+général), mais seulement celles qui passent ses propres réglages. Il les choisit lui-même dans son
+salon de réglages : types d'article (parmi ceux du flux principal), tailles, marques, prix min / max
+et remise minimale (−25 % à −60 %).
+
+1. Dans Discord, crée deux salons **privés**, visibles seulement par ce VIP (et toi) : un salon de
+   réglages et un salon de flux. Donne au bot le droit d'y voir les messages, d'écrire et d'intégrer
+   des liens. Copie leurs numéros (clic droit sur le salon > Copier l'identifiant du salon ; il faut le
+   mode développeur de Discord).
+2. Sur Railway (onglet Variables du service), ajoute deux variables. `NOM` est libre, en majuscules,
+   chiffres et `_` permis (par exemple `CLIENT_1`) :
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `DISCORD_VIP_NOM_CONTROL_CHANNEL_ID` | numéro du salon de réglages |
+   | `DISCORD_VIP_NOM_CHANNEL_ID` | numéro du salon de flux (plusieurs : séparés par des virgules) |
+
+3. Railway redémarre le bot. Au démarrage, il crée dans `config.json` le feed « VIP Nom », qui reprend
+   le flux principal, et affiche les menus dans le salon de réglages. Au départ, le VIP reçoit tout ce
+   que reçoit le salon général ; il affine ensuite lui-même.
+
+- Les numéros de salons restent dans les variables de Railway, jamais dans les fichiers du dépôt.
+- Tous ceux qui voient le salon de réglages peuvent régler ce flux, et seulement celui-là : un clic
+  ailleurs est refusé.
+- **Aucune requête Vinted en plus** : un flux VIP trie les annonces déjà trouvées. Ajouter 1, 5 ou 10
+  VIP ne ralentit ni le salon général ni le flux complet (vérifié par les tests).
+- Retirer un VIP : supprime ses deux variables. Son feed reste dans `config.json` mais ne poste plus
+  nulle part ; s'il revient, il retrouve ses réglages.
+- Pour un autre flux de départ que le premier feed actif : `"vipTemplate": "Nom du feed"` dans
+  `config.json`.
+- Si le salon général passe en « toutes les annonces », les cartes n'ont plus de remise : un VIP qui a
+  choisi une remise minimale ne reçoit plus rien, et le filtre « Articles » ne trie plus (la recherche
+  couvre alors tous les articles d'un coup).
+
+## Activer le flux gratuit
+
+Un salon ouvert à tous, qui donne un aperçu sans concurrencer les clients :
+
+- **5 min de retard** : chaque carte porte « ⏳ Flux gratuit : 5 min de retard — les clients l'ont reçue
+  en direct. » ;
+- **20 cartes par heure au plus**, une toutes les 3 minutes ;
+- **jamais les meilleures affaires** : une carte à −40 % ou plus reste réservée aux clients. Parmi les
+  autres cartes dont le retard est écoulé, la plus forte remise passe en premier (des affaires
+  correctes). Une carte non choisie dans les 10 minutes est oubliée ;
+- **un bilan toutes les heures**, avec les vrais chiffres : « Cette dernière heure, les clients ont reçu
+  87 annonce(s) en direct, dont 12 à −40 % ou plus. Ici, tu en as vu 20, avec 5 min de retard. »,
+  suivi de ton texte d'appel s'il y en a un. Pas de bilan pour une heure sans annonce.
+
+Pour l'activer : crée le salon, donne au bot le droit d'y écrire, et ajoute sur Railway la variable
+`DISCORD_CHANNEL_FREE` = numéro du salon (il faut aussi `DISCORD_BOT_TOKEN`). Sans cette variable, rien
+ne change. Le salon de réglages principal propose alors un menu « Retard du flux gratuit ».
+
+Réglages facultatifs dans `config.json` (valeurs par défaut entre parenthèses) :
+
+```json
+"free": {
+  "feed": "Revente",
+  "delayMinutes": 5,
+  "perHour": 20,
+  "reserveDiscount": 40,
+  "teaserEveryMinutes": 60,
+  "teaserText": "Texte d'appel affiché sous le bilan"
+}
+```
+
+`feed` : le feed recopié (le premier feed actif) ; `reserveDiscount` : remise à partir de laquelle une
+carte reste aux clients (40 ; 0 = aucune réservée) ; `teaserEveryMinutes` : 0 coupe le bilan ;
+`perHour` : 0 coupe les cartes.
+
+Le flux gratuit passe toujours après les salons payants : il a sa propre file, et il ne lâche une
+carte que quand aucun salon payant n'a de carte en attente d'envoi. Le salon général reçoit au plus
+2 cartes par seconde environ (le chiffre du mode « toutes les annonces » ; bien moins avec une
+remise), alors que Discord accepte environ 5 messages de 10 cartes toutes les 5 secondes par salon :
+la marge est large. Les cartes en attente ne survivent pas à un redémarrage (au pire, quelques
+minutes d'aperçu perdues).
+
 ## Faire tourner le bot en ligne (sans ton ordinateur)
 
 Le bot est prévu pour un hébergeur comme Railway : un service Node.js toujours allumé, plus un petit
@@ -158,7 +249,9 @@ disque persistant.
 | `notifyExistingOnStart` | false | notifier aussi les annonces déjà en ligne au premier lancement |
 | `cacheTtlSeconds` | 120 | durée du cache de Vinted (0 = une seule variante de requête) |
 | `username` | Vinted | nom affiché par le webhook |
+| `free` | voir plus haut | réglages du flux gratuit |
+| `vipTemplate` | premier feed actif | feed repris par les flux des nouveaux VIP |
 
 ## Tests
 
-`node --test` lance les 101 tests automatiques (aucune requête réseau).
+`node --test` lance les 140 tests automatiques (aucune requête réseau).

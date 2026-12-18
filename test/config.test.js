@@ -323,3 +323,18 @@ test('réglages de départ : un nouveau salon rejoint le feed en ligne sans touc
   assert.deepEqual(first.raw.feeds[0].channels.map((c) => c.name), ['nike', 'tout']);
   assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
 });
+
+test('réglages de départ : « dropChannels » sort un salon du feed en ligne, une seule fois, sans toucher au reste', () => {
+  const live = {
+    feeds: [{ name: 'Flux', maxPrice: 22, sizes: ['M'], seedVersion: 3, channels: [{ name: 'nike', brands: ['Nike'] }, { name: 'perso', brands: ['Nike'] }] }],
+    seededFeeds: ['Flux'],
+  };
+  const seed = { feeds: [{ name: 'Flux', seedVersion: 3, dropChannels: ['Nike'], channels: [{ name: 'perso', brands: ['Nike'] }, { name: 'nike', brands: ['Nike'] }] }] };
+  const first = mergeSeedFeeds(live, seed);
+  assert.deepEqual(first.channelsDropped, ['Flux → nike']);
+  assert.deepEqual(first.channelsAdded, [], 'un salon retiré ne revient pas par les salons du fichier de départ');
+  assert.deepEqual(first.raw.feeds[0].channels.map((c) => c.name), ['perso']);
+  assert.equal(first.raw.feeds[0].maxPrice, 22);
+  assert.deepEqual(first.raw.feeds[0].sizes, ['M']);
+  assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
+});

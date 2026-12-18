@@ -10,11 +10,12 @@ import { STATUSES, parseConfig, parseDiscount, readRawConfig, writeRawConfig } f
 import { clamp, escapeMarkdown } from './discord.js';
 import { SECTIONS } from './feeds.js';
 import { Gateway } from './gateway.js';
-import { sleep } from './log.js';
+import { serialQueue, sleep } from './log.js';
 
 const API = 'https://discord.com/api/v10';
 const USER_AGENT = 'DiscordBot (https://github.com/vinted-notifier, 1.0.0)';
 const DISCOUNTS = [0, 10, 15, 20, 25, 30, 40, 50, 60, 70]; // 0 = toutes les annonces
+const FREE_DELAYS = [1, 2, 3, 5, 10, 15, 30, 60]; // retard du flux gratuit, en minutes
 const STATUS_ORDER = [6, 1, 2, 3, 4];
 const MENU_SIZE = 25; // Discord : 25 choix au plus par menu
 const BRAND_MENUS = 5; // et 5 menus au plus par message
@@ -37,6 +38,7 @@ export const IDS = {
   priceModal: 'vb:price:modal',
   wordsModal: 'vb:words:modal',
   addBrandModal: 'vb:addbrand:modal',
+  freeDelay: 'vb:freedelay',
 };
 
 /** Erreur à montrer telle quelle à la personne qui a cliqué. */
@@ -104,6 +106,8 @@ export function describe(raw, presets) {
     exclude: Array.isArray(feed.exclude) ? feed.exclude : [],
     include: Array.isArray(feed.include) ? feed.include : [],
     paused: raw.paused === true,
+    freeDelay: Number(raw.free?.delayMinutes) || 5,
+    freePerHour: raw.free?.perHour === undefined ? 20 : Number(raw.free.perHour) || 0,
   };
 }
 
@@ -220,6 +224,14 @@ export function applyAction(raw, action, { presets }) {
       return { raw: next, note: `marque « ${name} » ajoutée` };
     }
 
+    case 'freeDelay': {
+      const n = Number(action.value);
+      if (!Number.isInteger(n) || n < 1 || n > 120) throw new ControlError('Retard invalide (de 1 à 120 minutes).');
+      const free = next.free && typeof next.free === 'object' && !Array.isArray(next.free) ? next.free : {};
+      next.free = { ...free, delayMinutes: n };
+      return { raw: next, note: `flux gratuit : ${n} min de retard` };
+    }
+
     default:
       throw new ControlError('Réglage inconnu.');
   }
@@ -228,7 +240,7 @@ export function applyAction(raw, action, { presets }) {
 const list = (items, empty) => (items.length ? clamp(items.map((s) => escapeMarkdown(s)).join(', '), 1024) : empty);
 
 /** Message principal : état, remise, types d'article, états, boutons. */
-export function buildMainPanel(raw, { presets, status = '', note = '' }) {
+export function buildMainPanel(raw, { presets, status = '', note = '', free = false }) {
   const d = describe(raw, presets);
   const active = d.brands.filter((b) => !d.disabled.has(normalize(b.name)));
   const price = !d.minPrice && !d.maxPrice ? 'pas de limite' : `${d.minPrice ? `à partir de ${euros(d.minPrice)}` : ''}${d.minPrice && d.maxPrice ? ', ' : ''}${d.maxPrice ? `jusqu'à ${euros(d.maxPrice)}` : ''}`;
@@ -241,6 +253,7 @@ export function buildMainPanel(raw, { presets, status = '', note = '' }) {
   ];
   if (d.exclude.length) fields.push({ name: 'Mots exclus', value: list(d.exclude, '—'), inline: true });
   if (d.include.length) fields.push({ name: 'Mots requis', value: list(d.include, '—'), inline: true });
+  if (free) fields.push({ name: 'Flux gratuit', value: `${d.freeDelay} min de retard, ${d.freePerHour} carte(s)/h au plus`, inline: true });
   if (status) fields.push({ name: 'Activité', value: clamp(status, 1024) });
 
   const discounts = [...new Set([...DISCOUNTS, d.discount])].sort((a, b) => a - b);
@@ -300,6 +313,20 @@ export function buildMainPanel(raw, { presets, status = '', note = '' }) {
           button(IDS.refresh, 'Actualiser', 2),
         ],
       },
+      // Cinquième et dernière rangée permise par Discord : le retard du flux gratuit, s'il est actif.
+      ...(free
+        ? [
+            select(
+              IDS.freeDelay,
+              'Retard du flux gratuit',
+              [...new Set([...FREE_DELAYS, d.freeDelay])]
+                .sort((a, b) => a - b)
+                .map((n) => ({ label: `Flux gratuit : ${n} min de retard`, value: String(n), default: n === d.freeDelay })),
+              1,
+              1,
+            ),
+          ]
+        : []),
     ],
   };
 }
@@ -391,6 +418,7 @@ export function toAction(interaction) {
   const values = interaction.data?.values ?? [];
   if (id === IDS.pause) return { type: 'pause' };
   if (id === IDS.discount) return { type: 'discount', value: values[0] };
+  if (id === IDS.freeDelay) return { type: 'freeDelay', value: values[0] };
   if (id === IDS.cats) return { type: 'cats', values };
   if (id === IDS.cond) return { type: 'cond', values };
   if (id.startsWith(IDS.brands)) return { type: 'brands', chunk: Number(id.slice(IDS.brands.length)) || 0, values };
@@ -409,8 +437,10 @@ export class ControlPanel {
    * @param {(name: string) => Promise<{id: number, title: string}>} deps.searchBrand
    * @param {() => string} [deps.getStatus] phrase d'activité affichée dans le message
    * @param {() => Promise<void>} [deps.onChange] appelé après chaque modification de config.json
+   * @param {boolean} [deps.free] flux gratuit actif : le message propose son retard
+   * @param {(task: () => Promise<void>) => Promise<void>} [deps.serial] file partagée avec les autres salons de réglages
    */
-  constructor({ token, channelId, root, presets, store, log, searchBrand, getStatus, onChange, env = process.env, fetchImpl = fetch, GatewayImpl = Gateway, gatewayOptions = {} }) {
+  constructor({ token, channelId, root, presets, store, log, searchBrand, getStatus, onChange, free = false, serial = serialQueue(), env = process.env, fetchImpl = fetch, GatewayImpl = Gateway, gatewayOptions = {} }) {
     this.token = String(token).trim().replace(/^Bot\s+/i, '');
     this.channelId = String(channelId).trim();
     this.root = root;
@@ -422,8 +452,9 @@ export class ControlPanel {
     this.onChange = onChange;
     this.env = env;
     this.fetchImpl = fetchImpl;
+    this.free = free;
     this.note = '';
-    this.queue = Promise.resolve();
+    this.serial = serial;
     this.listeners = []; // autres panneaux qui partagent la connexion du bot (salon du flux)
     this.gateway = new GatewayImpl({
       token: this.token,
@@ -486,7 +517,7 @@ export class ControlPanel {
   }
 
   _ctx() {
-    return { presets: this.presets, status: this.getStatus(), note: this.note };
+    return { presets: this.presets, status: this.getStatus(), note: this.note, free: this.free };
   }
 
   /**
@@ -541,10 +572,7 @@ export class ControlPanel {
 
   /** Traite les clics un par un, pour que deux réglages simultanés ne s'écrasent pas. */
   handle(interaction) {
-    this.queue = this.queue
-      .then(() => this._handle(interaction))
-      .catch((err) => this.log?.error(`Salon de réglages : ${err.stack ?? err.message}`));
-    return this.queue;
+    return this.serial(() => this._handle(interaction)).catch((err) => this.log?.error(`Salon de réglages : ${err.stack ?? err.message}`));
   }
 
   async _handle(i) {

@@ -30,6 +30,19 @@ export function redact(secret) {
   return s.length <= 12 ? '***' : `${s.slice(0, 6)}…${s.slice(-4)} (${s.length} car.)`;
 }
 
+/**
+ * File d'attente : les tâches passées à la fonction renvoyée tournent une par une, dans l'ordre.
+ * Les salons de réglages la partagent pour que deux clics simultanés n'écrasent pas config.json.
+ */
+export function serialQueue() {
+  let chain = Promise.resolve();
+  return (task) => {
+    const run = chain.then(task);
+    chain = run.catch(() => {});
+    return run;
+  };
+}
+
 export const sleep = (ms, signal) =>
   new Promise((resolve) => {
     if (signal?.aborted) return resolve();

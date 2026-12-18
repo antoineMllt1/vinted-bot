@@ -6,7 +6,7 @@
   <a href="https://github.com/antoineMllt1/vinted-bot/actions/workflows/tests.yml"><img src="https://github.com/antoineMllt1/vinted-bot/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2022-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22 ou plus">
   <img src="https://img.shields.io/badge/d%C3%A9pendances-0-2ea44f" alt="Aucune dépendance">
-  <img src="https://img.shields.io/badge/tests-101-2ea44f" alt="101 tests">
+  <img src="https://img.shields.io/badge/tests-140-2ea44f" alt="140 tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence MIT"></a>
 </p>
 
@@ -28,7 +28,10 @@ Tout se règle depuis un salon Discord, avec des menus et des boutons. Le bot to
   mots-clés, pause : tout passe par un salon Discord et s'applique en quelques secondes.
 - **Léger.** Node.js seul, aucune bibliothèque externe. Le dialogue avec Discord (envoi, boutons,
   connexion temps réel) est écrit à la main.
-- **Testé.** 101 tests automatiques, sans aucune requête réseau.
+- **Deux niveaux d'accès.** Les clients ont les alertes en direct, et chaque VIP un salon privé où il
+  trie lui-même les bonnes affaires (articles, tailles, marques, prix, remise). Un salon gratuit montre
+  un aperçu : quelques cartes par heure, avec 5 minutes de retard, jamais les meilleures.
+- **Testé.** 140 tests automatiques, sans aucune requête réseau.
 - **Correct avec le site.** Lecture seule, en simple visiteur, une requête par seconde. Si Vinted
   refuse, le bot s'arrête et attend. Il ne contourne aucune protection.
 
@@ -136,7 +139,7 @@ renvoie rien en double et ne recalcule pas tout.
 
 ### 9. Des tests sans réseau
 
-Les 101 tests remplacent Vinted, Discord et l'horloge par des doublures. Ils vérifient le tri des
+Les 140 tests remplacent Vinted, Discord et l'horloge par des doublures. Ils vérifient le tri des
 annonces, le calcul des prix, la rotation des requêtes, les pauses après un refus, l'envoi groupé et
 chaque bouton du salon de réglages, en 3 secondes et sans envoyer une seule requête.
 
@@ -153,11 +156,15 @@ chaque bouton du salon de réglages, en 3 secondes et sans envoyer une seule req
 | [`src/embed.js`](src/embed.js) | La mise en forme d'une carte d'alerte |
 | [`src/gateway.js`](src/gateway.js) | La connexion temps réel à Discord |
 | [`src/control.js`](src/control.js) | Le salon de réglages : menus, boutons, formulaires |
+| [`src/flux-panel.js`](src/flux-panel.js) | Les salons de réglages des flux perso (un par VIP) |
+| [`src/vip.js`](src/vip.js) | Les flux perso des VIP : création et tri des cartes |
+| [`src/free.js`](src/free.js) | Le salon gratuit : retard, volume limité, bilan périodique |
+| [`src/router.js`](src/router.js) | L'aiguillage des cartes vers chaque salon |
 | [`src/config.js`](src/config.js) | La lecture et la vérification des réglages |
 | [`src/store.js`](src/store.js) | La mémoire sur disque |
 | [`src/index.js`](src/index.js) | Le point d'entrée et les commandes |
 
-Environ 3 800 lignes de code et 1 750 lignes de tests.
+Environ 5 200 lignes de code et 2 600 lignes de tests.
 
 ## Essayer
 
@@ -200,7 +207,7 @@ A bot that watches Vinted (a second-hand marketplace) and posts to Discord the n
 - Measures its own reference price per brand and category (trimmed mean over about 290 listings).
 - Settings are changed from a Discord channel with menus, buttons and forms, applied without a restart.
 - Node.js only, zero dependencies: the Discord REST and real-time gateway clients are hand-written.
-- 101 offline tests. Hosted on Railway with a persistent volume.
+- 140 offline tests. Hosted on Railway with a persistent volume.
 - Read-only and anonymous. It backs off when the site refuses and never bypasses a protection.
 
 </details>

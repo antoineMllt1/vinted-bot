@@ -21,6 +21,7 @@ import { Catalogs, normalize } from './catalogs.js';
 import {
   ConfigError,
   STATUSES,
+  buildDerived,
   buildSegments,
   configPath,
   loadConfig,
@@ -28,22 +29,25 @@ import {
   mergeSeedFeeds,
   parseConfig,
   parseDiscount,
-  sizeMatches,
   readRawConfig,
+  vipsFromEnv,
   writeRawConfig,
 } from './config.js';
 import { DiscordSender, resolveDestination } from './discord.js';
 import { ControlPanel } from './control.js';
-import { FluxPanel } from './flux-panel.js';
+import { FluxPanel, dispatchFlux } from './flux-panel.js';
 import { buildListingEmbed, buildPhotoEmbeds, buildSystemEmbed, euros, sampleListing } from './embed.js';
 import { Enricher } from './enrich.js';
 import { Engine } from './engine.js';
 import { SECTIONS, loadPresets, matchBrand, parseSections, resolveCategories } from './feeds.js';
+import { DelayedRelay } from './free.js';
 import { IdFrontier } from './frontier.js';
-import { createLogger, sleep } from './log.js';
+import { createLogger, serialQueue, sleep } from './log.js';
+import { Router } from './router.js';
 import { Session } from './session.js';
 import { SeenStore } from './store.js';
 import { VintedClient, VintedError } from './vinted.js';
+import { derivedMatches, ensureVipFeeds } from './vip.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Sur un hébergeur, DATA_DIR désigne le disque persistant : config.json et la mémoire du bot
@@ -311,9 +315,15 @@ async function cmdFeeds() {
     if (feed.statusIds.length) extras.push(`états : ${feed.statusIds.map((s) => STATUSES[s] ?? s).join(', ')}`);
     if (feed.exclude.length) extras.push(`sans : ${feed.exclude.join(', ')}`);
     if (feed.include.length) extras.push(`avec : ${feed.include.join(', ')}`);
-    const rule = feed.discount === 0 ? 'tout est posté' : `−${Math.round(feed.discount * 100)} % du prix moyen`;
+    if (feed.sizes.length) extras.push(`tailles : ${feed.sizes.join(', ')}`);
+    if (feed.minDiscount) extras.push(`remise minimale −${Math.round(feed.minDiscount * 100)} %`);
+    const rule = feed.source
+      ? `flux perso : trie les cartes du feed « ${feed.source} » (aucune recherche en plus)`
+      : feed.discount === 0
+        ? 'tout est posté'
+        : `−${Math.round(feed.discount * 100)} % du prix moyen`;
     out(`${feed.name} — ${rule}${extras.length ? ` (${extras.join(' ; ')})` : ''}`);
-    out(`  Marques : ${feed.brands.map((b) => b.name || `n° ${b.id}`).join(', ')}`);
+    if (feed.brands.length) out(`  Marques : ${feed.brands.map((b) => b.name || `n° ${b.id}`).join(', ')}`);
     for (const c of feed.categories) out(`  • ${c.label || catalogs.labelFor(c.ids)}  [${c.ids.join(', ')}]`);
   }
   if (config.disabled.length) out(`Désactivés : ${config.disabled.join(', ')}`);
@@ -351,107 +361,6 @@ async function cmdBrands(terms) {
 }
 
 // ───────────────────────────────────── Discord ─────────────────────────────────────
-
-class Router {
-  constructor(config, log) {
-    this.config = config;
-    this.log = log;
-    this.senders = new Map();
-    this.bySegment = new Map();
-    this.routes = new Map(); // segment → [{ brands: Set, sender }] : salons supplémentaires par marque
-    this.default = null;
-  }
-
-  _sender(dest) {
-    let sender = this.senders.get(dest.url);
-    if (!sender) {
-      sender = new DiscordSender(dest, {
-        log: this.log,
-        username: this.config.username,
-        onDelivered: ({ entries, ms }) => {
-          const waits = entries.map((e) => Date.now() - (e.meta?.detectedAt ?? Date.now()));
-          this.log.debug(`Discord : ${entries.length} annonce(s) remise(s) en ${ms} ms (${Math.max(...waits)} ms après détection).`);
-        },
-      });
-      this.senders.set(dest.url, sender);
-    }
-    return sender;
-  }
-
-  /** Vérifie les destinations et prépare l'aiguillage. Lève une erreur claire si rien n'est configuré. */
-  setup(segments) {
-    const { discord } = this.config;
-    let fallbackError = null;
-    try {
-      this.default = this._sender(resolveDestination(discord));
-    } catch (err) {
-      fallbackError = new ConfigError(
-        `${err.message}\nMets l'adresse du webhook dans le fichier .env (voir .env.example), ou lance « node . --dry-run » pour essayer sans Discord.`,
-      );
-    }
-    this.bySegment.clear();
-    this.routes.clear();
-    for (const seg of segments) {
-      let sender = this.default;
-      try {
-        if (seg.webhookUrl) sender = this._sender(resolveDestination({ webhookUrl: seg.webhookUrl }));
-        else if (seg.channelId) sender = this._sender(resolveDestination({ botToken: discord.botToken, channelId: seg.channelId }));
-      } catch (err) {
-        if (!this.default) throw new ConfigError(`Feed « ${seg.feedName} » : ${err.message}`);
-        this.log.error(`Feed « ${seg.feedName} » : destination Discord invalide (${err.message}) — salon par défaut utilisé.`);
-      }
-      if (!sender) throw fallbackError;
-      this.bySegment.set(seg.key, sender);
-      const routes = [];
-      for (const ch of seg.channels ?? []) {
-        try {
-          let dest;
-          if (ch.webhookUrl) dest = resolveDestination({ webhookUrl: ch.webhookUrl });
-          else if (ch.channelId) {
-            if (!discord.botToken) throw new Error('DISCORD_BOT_TOKEN est absent : le bot ne peut pas écrire dans ce salon');
-            dest = resolveDestination({ botToken: discord.botToken, channelId: ch.channelId });
-          } else {
-            const missing = ch.webhookEnv || ch.channelEnv;
-            throw new Error(missing ? `la variable ${missing} est absente du fichier .env` : 'aucune adresse de webhook ni aucun salon');
-          }
-          routes.push({ brands: new Set(ch.brands.map(normalize)), sizes: ch.sizes ?? [], sender: this._sender(dest) });
-        } catch (err) {
-          this.log.error(`Feed « ${seg.feedName} », salon « ${ch.name} » : ${err.message} — ce salon est ignoré.`);
-        }
-      }
-      this.routes.set(seg.key, routes);
-    }
-    if (!this.default) this.default = [...this.bySegment.values()][0] ?? null;
-  }
-
-  /** Envoie dans le salon du feed (sauf « mainChannel: false »), puis dans chaque salon réservé à la marque. */
-  send(seg, entry, item = {}) {
-    const main = seg.mainChannel === false ? null : (this.bySegment.get(seg.key) ?? this.default);
-    const targets = new Set(main ? [main] : []);
-    const b = normalize(item.brand ?? '');
-    for (const route of this.routes.get(seg.key) ?? []) {
-      if (route.brands.has(b) && sizeMatches(item.size, route.sizes)) targets.add(route.sender);
-    }
-    for (const sender of targets) sender.enqueue(entry);
-  }
-
-  system(embed) {
-    this.default?.enqueue({ embed });
-  }
-
-  async flush(timeoutMs) {
-    await Promise.all([...this.senders.values()].map((s) => s.flush(timeoutMs)));
-  }
-
-  get stats() {
-    const total = { sent: 0, dropped: 0 };
-    for (const s of this.senders.values()) {
-      total.sent += s.stats.sent;
-      total.dropped += s.stats.dropped;
-    }
-    return total;
-  }
-}
 
 async function cmdTestDiscord() {
   const config = await loadConfigOrDefault();
@@ -518,9 +427,38 @@ const ENGINE_SETTINGS = [
 ];
 const pickSettings = (config) => Object.fromEntries(ENGINE_SETTINGS.map((k) => [k, config[k]]));
 
+/**
+ * Crée dans config.json le feed de chaque VIP déclaré dans les variables d'environnement qui n'en a
+ * pas encore (copie du feed modèle). Renvoie vrai si config.json a changé.
+ */
+async function ensureVips(log) {
+  const raw = await readRawConfig(DATA_ROOT);
+  const { vips } = vipsFromEnv(process.env);
+  if (!raw || !vips.length) return false;
+  const { raw: next, added, problem } = ensureVipFeeds(raw, vips);
+  if (problem) log.warn(`Flux perso des VIP : ${problem}`);
+  if (next === raw) return false;
+  parseConfig(next, process.env); // jamais de réglages invalides écrits sur le disque
+  await writeRawConfig(DATA_ROOT, next);
+  const source = next.feeds.at(-1)?.source;
+  log.info(`Flux perso créé(s) : ${added.join(', ')} (bonnes affaires du feed « ${source} », à régler dans leur salon).`);
+  return true;
+}
+
+/** Nom (normalisé) du feed recopié dans le flux gratuit : « free.feed », sinon le premier feed actif. */
+function freeSourceOf(cfg, log) {
+  const own = cfg.feeds.filter((f) => !f.source);
+  if (!cfg.free.feed) return own[0] ? normalize(own[0].name) : '';
+  const found = own.find((f) => normalize(f.name) === normalize(cfg.free.feed));
+  if (!found) log.warn(`Flux gratuit : le feed « ${cfg.free.feed} » (free.feed) n'est pas actif ou ne fait pas ses propres recherches : rien n'est recopié.`);
+  return found ? normalize(found.name) : '';
+}
+
 async function cmdRun({ dryRun }) {
   let config = await loadConfig(DATA_ROOT);
   const log = createLogger(config.logLevel);
+  if (await ensureVips(log)) config = await loadConfig(DATA_ROOT);
+  for (const problem of config.problems) log.warn(problem);
   if (!config.feeds.length) {
     throw new ConfigError('Aucun feed actif dans config.json. Ajoute-en un : node . add-feed --brand "Nike" --categories "t-shirt,sweat,jogging"');
   }
@@ -534,6 +472,10 @@ async function cmdRun({ dryRun }) {
   const router = new Router(config, log);
   // Détails en plus pour les cartes du flux (désactivables avec ENRICH=0).
   const enricher = process.env.ENRICH === '0' ? null : new Enricher({ client, log });
+  // Flux gratuit (DISCORD_CHANNEL_FREE) et flux perso dérivés, mis à jour à chaque rechargement.
+  let relay = null;
+  let freeSource = '';
+  let derivedBySource = new Map();
 
   const onListing = (seg, item, info) => {
     const versus = info.reference ? `${Math.round(info.discount * 100)} % sous le prix moyen de ${euros(info.reference)}, ` : '';
@@ -541,13 +483,21 @@ async function cmdRun({ dryRun }) {
       `ALERTE ${seg.feedName} : ${item.brand ? `[${item.brand}] ` : ''}${item.title} — ${euros(item.price)} (${versus}en ligne depuis ~${Math.round(info.ageSeconds)} s) ${item.url}`,
     );
     if (dryRun) return;
-    const deliver = (extra) =>
-      router.send(seg, {
+    const deliver = (extra) => {
+      const entry = {
         embed: buildListingEmbed(seg, item, info, extra),
         extraEmbeds: buildPhotoEmbeds(item, extra),
         mention: seg.mention,
         meta: { id: item.id, detectedAt: info.detectedAt },
-      }, item);
+      };
+      // D'abord les salons payants, en direct.
+      router.send(seg, entry, item);
+      for (const d of derivedBySource.get(normalize(seg.feedName)) ?? []) {
+        if (derivedMatches(d, seg, item, info)) router.send(d, { ...entry, mention: d.mention }, item);
+      }
+      // Puis, plus tard, le flux gratuit.
+      if (relay && freeSource && normalize(seg.feedName) === freeSource) relay.push(entry, info);
+    };
     // Flux prioritaire : note du vendeur et toutes les photos (quelques secondes au plus).
     if (seg.fast && enricher) enricher.enrich(item).then(deliver, () => deliver(null));
     else deliver(null);
@@ -568,9 +518,42 @@ async function cmdRun({ dryRun }) {
     await resolveBrands(cfg.feeds, client, store, log);
     const segments = buildSegments(cfg.feeds, { labelFor: (ids) => catalogs.labelFor(ids) });
     if (!segments.length) throw new ConfigError('Aucune recherche à surveiller dans config.json.');
+    const derived = buildDerived(cfg.feeds);
+    for (const d of derived) {
+      if (!segments.some((s) => normalize(s.feedName) === normalize(d.source))) {
+        log.warn(`Flux perso « ${d.feedName} » : le feed « ${d.source} » ne fait aucune recherche (absent, désactivé ou sans marque), ce flux ne reçoit rien.`);
+      }
+    }
     if (!dryRun) {
       router.config = cfg;
-      router.setup(segments);
+      router.setup(segments, derived);
+      if (cfg.discord.freeChannelId) {
+        try {
+          const sender = router.setupFree(cfg.discord.freeChannelId);
+          const freeSettings = {
+            delayMs: cfg.free.delayMinutes * 60_000,
+            perHour: cfg.free.perHour,
+            reserveDiscount: cfg.free.reserveDiscount,
+            teaserEveryMs: cfg.free.teaserEveryMinutes * 60_000,
+            callToAction: cfg.free.teaserText,
+            maxPending: cfg.free.maxPending,
+          };
+          relay ??= new DelayedRelay({ sender, ...freeSettings, isBusy: () => router.busy(), log });
+          relay.sender = sender;
+          relay.configure(freeSettings);
+          relay.start();
+        } catch (err) {
+          log.error(`Flux gratuit inactif : ${err.message}`);
+          relay?.stop();
+          relay = null;
+        }
+      }
+    }
+    freeSource = relay ? freeSourceOf(cfg, log) : '';
+    derivedBySource = new Map();
+    for (const d of derived) {
+      const key = normalize(d.source);
+      derivedBySource.set(key, [...(derivedBySource.get(key) ?? []), d]);
     }
     Object.assign(settings, pickSettings(cfg));
     engine.setSegments(segments);
@@ -590,9 +573,18 @@ async function cmdRun({ dryRun }) {
     );
   }
   log.info(`Annonces de plus de ${settings.maxAgeSeconds} s écartées.${dryRun ? ' Mode essai : rien n’est envoyé sur Discord.' : ''}`);
+  if (relay) {
+    const f = config.free;
+    log.info(
+      `Flux gratuit actif : ${f.perHour} carte(s) par heure au plus du feed « ${config.feeds.find((x) => normalize(x.name) === freeSource)?.name ?? '?'} », ${f.delayMinutes} min de retard${f.reserveDiscount ? `, celles à −${Math.round(f.reserveDiscount * 100)} % ou plus réservées aux clients` : ''}${f.teaserEveryMinutes ? `, bilan toutes les ${f.teaserEveryMinutes} min` : ''}.`,
+    );
+  }
   if (!dryRun) {
-    const names = config.feeds.map((f) => `${f.name} (${f.discount === 0 ? 'tout' : `−${Math.round(f.discount * 100)} %`})`).join(', ');
-    router.system(buildSystemEmbed('started', `Feeds : ${names}\n${segments.length} recherche(s), rafraîchies toutes les ~${cycle.toFixed(1)} s.`));
+    // Ce message part dans le salon principal : les flux perso n'y sont que comptés, jamais nommés.
+    const own = config.feeds.filter((f) => !f.source);
+    const perso = config.feeds.length - own.length;
+    const names = own.map((f) => `${f.name} (${f.discount === 0 ? 'tout' : `−${Math.round(f.discount * 100)} %`})`).join(', ');
+    router.system(buildSystemEmbed('started', `Feeds : ${names}${perso ? ` + ${perso} flux perso` : ''}\n${segments.length} recherche(s), rafraîchies toutes les ~${cycle.toFixed(1)} s.`));
   }
 
   // Rechargement à chaud de config.json (modifié à la main, par une commande ou depuis Discord).
@@ -633,6 +625,8 @@ async function cmdRun({ dryRun }) {
         : `${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s`;
       return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${pace}${refs}`;
     };
+    // Une seule file pour tous les salons de réglages : deux clics simultanés n'écrasent pas config.json.
+    const serial = serialQueue();
     panel = new ControlPanel({
       token: botToken,
       channelId: controlChannelId,
@@ -643,6 +637,8 @@ async function cmdRun({ dryRun }) {
       searchBrand: (name) => resolveBrandOnline(name, client),
       onChange: reload,
       getStatus,
+      free: Boolean(relay),
+      serial,
     });
     try {
       await panel.start();
@@ -652,27 +648,34 @@ async function cmdRun({ dryRun }) {
       panel.stop();
       panel = null;
     }
-    // Second salon de réglages, réservé au flux complet (prix, tailles, articles d'un seul feed).
-    const fluxChannelId = process.env.DISCORD_FLUX_CONTROL_CHANNEL_ID;
-    if (panel && fluxChannelId) {
+    // Salons de réglages des flux perso : celui de DISCORD_FLUX_CONTROL_CHANNEL_ID, puis un par VIP.
+    // Chacun ne règle que son feed ; le salon d'où vient le clic décide du feed.
+    if (panel && config.fluxPanels.length) {
       const main = panel;
-      const flux = new FluxPanel({
-        api: (...args) => main._api(...args),
-        channelId: fluxChannelId,
-        feedName: process.env.FLUX_FEED_NAME || 'Flux',
-        root: DATA_ROOT,
-        presets,
-        store,
-        log,
-        onChange: reload,
-        getStatus,
-      });
-      main.addListener((interaction) => flux.handle(interaction));
-      try {
-        await flux.publish();
-        log.info('Salon de réglages du flux prêt.');
-      } catch (err) {
-        log.error(`Salon de réglages du flux indisponible : ${describeError(err)}`);
+      const fluxPanels = config.fluxPanels.map(
+        (p) =>
+          new FluxPanel({
+            api: (...args) => main._api(...args),
+            channelId: p.channelId,
+            feedName: p.feedName,
+            metaKey: p.metaKey,
+            root: DATA_ROOT,
+            presets,
+            store,
+            log,
+            onChange: reload,
+            getStatus,
+            serial,
+          }),
+      );
+      main.addListener((interaction) => dispatchFlux(fluxPanels, interaction));
+      for (const flux of fluxPanels) {
+        try {
+          await flux.publish();
+          log.info(`Salon de réglages du flux « ${flux.feedName} » prêt.`);
+        } catch (err) {
+          log.error(`Salon de réglages du flux « ${flux.feedName} » indisponible : ${describeError(err)}`);
+        }
       }
     }
   } else if (!dryRun && (botToken || controlChannelId) && !(botToken && controlChannelId)) {
@@ -684,10 +687,18 @@ async function cmdRun({ dryRun }) {
   const statsTimer = setInterval(() => {
     const s = engine.summary();
     const d = (k) => s[k] - last[k];
+    const fr = relay?.stats;
+    const freeLine = fr
+      ? ` Flux gratuit : ${fr.forwarded - (last.freeForwarded ?? 0)} carte(s) montrée(s) sur ${fr.received - (last.freeReceived ?? 0)} reçue(s) par les clients, ${relay.pending.length} en attente.`
+      : '';
     log.info(
-      `Bilan 5 min : ${d('requests')} requêtes${enricher ? ` (+ détails : ${enricher.stats.enriched - (last.enriched ?? 0)} carte(s) complète(s), ${enricher.stats.skipped - (last.skipped ?? 0)} sans détails)` : ''}, ${d('fresh')} nouvelle(s) annonce(s) sous le seuil, ${d('notified')} notifiée(s), ${d('tooOld')} écartée(s) car trop anciennes, ${d('errors')} erreur(s). Cycle ~${s.cycleSeconds} s, ~${s.idRate} annonces/s publiées sur Vinted.${s.references ? ` Prix moyens prêts : ${s.referencesReady}/${s.references}.` : ''}`,
+      `Bilan 5 min : ${d('requests')} requêtes${enricher ? ` (+ détails : ${enricher.stats.enriched - (last.enriched ?? 0)} carte(s) complète(s), ${enricher.stats.skipped - (last.skipped ?? 0)} sans détails)` : ''}, ${d('fresh')} nouvelle(s) annonce(s) sous le seuil, ${d('notified')} notifiée(s), ${d('tooOld')} écartée(s) car trop anciennes, ${d('errors')} erreur(s). Cycle ~${s.cycleSeconds} s, ~${s.idRate} annonces/s publiées sur Vinted.${s.references ? ` Prix moyens prêts : ${s.referencesReady}/${s.references}.` : ''}${freeLine}`,
     );
-    last = { ...engine.counters, ...(enricher ? { enriched: enricher.stats.enriched, skipped: enricher.stats.skipped } : {}) };
+    last = {
+      ...engine.counters,
+      ...(enricher ? { enriched: enricher.stats.enriched, skipped: enricher.stats.skipped } : {}),
+      ...(fr ? { freeForwarded: fr.forwarded, freeReceived: fr.received } : {}),
+    };
   }, STATS_EVERY_MS);
   statsTimer.unref();
 
@@ -707,6 +718,7 @@ async function cmdRun({ dryRun }) {
   clearInterval(statsTimer);
   unwatchFile(file);
   panel?.stop();
+  relay?.stop(); // les cartes gratuites encore en attente sont perdues : c'est voulu
   await router.flush(5000);
   await store.flush();
   log.info('Arrêté proprement.');
@@ -774,13 +786,14 @@ async function main() {
       const live = await readRawConfig(DATA_ROOT);
       const seed = existsSync(SEED_FILE) ? JSON.parse(await readFile(SEED_FILE, 'utf8')) : null;
       if (live && seed) {
-        const { raw, added, replaced, channelsAdded } = mergeSeedFeeds(live, seed);
+        const { raw, added, replaced, channelsAdded, channelsDropped } = mergeSeedFeeds(live, seed);
         if (raw !== live) {
           parseConfig(raw, process.env); // jamais de réglages invalides écrits sur le disque
           await writeRawConfig(DATA_ROOT, raw);
           if (added.length) out(`Nouveau(x) feed(s) repris des réglages de départ : ${added.join(', ')}.`);
           if (replaced.length) out(`Feed(s) mis à jour depuis les réglages de départ : ${replaced.join(', ')}.`);
           if (channelsAdded.length) out(`Salon(s) ajouté(s) depuis les réglages de départ : ${channelsAdded.join(', ')}.`);
+          if (channelsDropped.length) out(`Salon(s) retiré(s) depuis les réglages de départ : ${channelsDropped.join(', ')}.`);
         }
       }
     } catch (err) {
