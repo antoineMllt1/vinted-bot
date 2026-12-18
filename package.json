@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Alertes Discord pour les nouvelles annonces Vinted d'une marque vendues nettement sous leur prix moyen.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "src/index.js",
   "engines": {
