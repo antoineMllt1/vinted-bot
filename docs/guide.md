@@ -91,7 +91,11 @@ d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
   comme M ; chaussures, tailles enfant et « taille unique » sont écartées).
 - `"seedVersion": 2` : augmenter ce numéro dans `config.seed.json` remplace ce feed en ligne au
   prochain démarrage (les autres feeds ne bougent pas).
-- Le salon de réglages ne règle que le premier feed actif : ce flux se règle dans `config.json`.
+- Le salon de réglages principal ne règle que le premier feed actif. Pour régler ce flux depuis
+  Discord, ajoute `DISCORD_FLUX_CONTROL_CHANNEL_ID` (un salon **privé** : tous ceux qui le voient
+  peuvent régler) et, si le feed ne s'appelle pas « Flux », `FLUX_FEED_NAME`. Ce salon propose le
+  prix min / max, les tailles (vêtements et pointures) et les articles (chaussures comprises).
+- `"sizes"` sur le feed : seules ces tailles passent, dans tous ses salons.
 
 Tu peux aussi modifier `config.json` à la main (voir [`config.example.json`](../config.example.json)) : il est relu automatiquement.
 

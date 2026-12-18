@@ -34,6 +34,7 @@ import {
 } from './config.js';
 import { DiscordSender, resolveDestination } from './discord.js';
 import { ControlPanel } from './control.js';
+import { FluxPanel } from './flux-panel.js';
 import { buildListingEmbed, buildSystemEmbed, euros, sampleListing } from './embed.js';
 import { Engine } from './engine.js';
 import { SECTIONS, loadPresets, matchBrand, parseSections, resolveCategories } from './feeds.js';
@@ -614,24 +615,26 @@ async function cmdRun({ dryRun }) {
   let panel = null;
   const { botToken, controlChannelId } = config.discord;
   if (!dryRun && botToken && controlChannelId) {
+    const presets = await loadPresets(PRESETS_FILE);
+    const getStatus = () => {
+      const s = engine.summary();
+      const refs = s.references ? ` · prix moyens prêts : ${s.referencesReady}/${s.references}` : '';
+      const others = s.segments - s.fastSegments;
+      const pace = s.fastSegments
+        ? `flux prioritaire relu toutes les ~${s.fastSeconds} s${others ? ` · ${others} autre(s) recherche(s), chacune toutes les ~${s.cycleSeconds} s` : ''}`
+        : `${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s`;
+      return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${pace}${refs}`;
+    };
     panel = new ControlPanel({
       token: botToken,
       channelId: controlChannelId,
       root: DATA_ROOT,
-      presets: await loadPresets(PRESETS_FILE),
+      presets,
       store,
       log,
       searchBrand: (name) => resolveBrandOnline(name, client),
       onChange: reload,
-      getStatus: () => {
-        const s = engine.summary();
-        const refs = s.references ? ` · prix moyens prêts : ${s.referencesReady}/${s.references}` : '';
-        const others = s.segments - s.fastSegments;
-        const pace = s.fastSegments
-          ? `flux prioritaire relu toutes les ~${s.fastSeconds} s${others ? ` · ${others} autre(s) recherche(s), chacune toutes les ~${s.cycleSeconds} s` : ''}`
-          : `${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s`;
-        return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${pace}${refs}`;
-      },
+      getStatus,
     });
     try {
       await panel.start();
@@ -640,6 +643,29 @@ async function cmdRun({ dryRun }) {
       log.error(`Salon de réglages indisponible : ${describeError(err)} Les alertes continuent normalement.`);
       panel.stop();
       panel = null;
+    }
+    // Second salon de réglages, réservé au flux complet (prix, tailles, articles d'un seul feed).
+    const fluxChannelId = process.env.DISCORD_FLUX_CONTROL_CHANNEL_ID;
+    if (panel && fluxChannelId) {
+      const main = panel;
+      const flux = new FluxPanel({
+        api: (...args) => main._api(...args),
+        channelId: fluxChannelId,
+        feedName: process.env.FLUX_FEED_NAME || 'Flux',
+        root: DATA_ROOT,
+        presets,
+        store,
+        log,
+        onChange: reload,
+        getStatus,
+      });
+      main.addListener((interaction) => flux.handle(interaction));
+      try {
+        await flux.publish();
+        log.info('Salon de réglages du flux prêt.');
+      } catch (err) {
+        log.error(`Salon de réglages du flux indisponible : ${describeError(err)}`);
+      }
     }
   } else if (!dryRun && (botToken || controlChannelId) && !(botToken && controlChannelId)) {
     log.warn('Salon de réglages : il faut à la fois DISCORD_BOT_TOKEN et DISCORD_CONTROL_CHANNEL_ID dans .env.');

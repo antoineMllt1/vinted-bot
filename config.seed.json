@@ -222,8 +222,15 @@
     },
     {
       "name": "Flux",
+      "seedVersion": 3,
       "discount": 0,
       "maxPrice": 30,
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L"
+      ],
       "fast": true,
       "mainChannel": false,
       "brands": [
@@ -257,29 +264,16 @@
           "brands": [
             "Nike"
           ],
-          "channelEnv": "DISCORD_CHANNEL_SAYA_NIKE",
-          "sizes": [
-            "XS",
-            "S",
-            "M",
-            "L"
-          ]
+          "channelEnv": "DISCORD_CHANNEL_SAYA_NIKE"
         },
         {
           "name": "saya-under-armour",
           "brands": [
             "Under Armour"
           ],
-          "channelEnv": "DISCORD_CHANNEL_SAYA_UNDER_ARMOUR",
-          "sizes": [
-            "XS",
-            "S",
-            "M",
-            "L"
-          ]
+          "channelEnv": "DISCORD_CHANNEL_SAYA_UNDER_ARMOUR"
         }
-      ],
-      "seedVersion": 2
+      ]
     }
   ],
   "referenceRefreshHours": 24

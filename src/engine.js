@@ -16,6 +16,7 @@
 // sont écartées ici, côté bot.
 
 import { normalize } from './catalogs.js';
+import { sizeMatches } from './config.js';
 import { METHOD_LABELS, priceStats, referenceValue, thresholdFor } from './pricing.js';
 import { sleep } from './log.js';
 import { MAX_PER_PAGE, VintedError } from './vinted.js';
@@ -436,6 +437,7 @@ export class Engine {
     if (item.currency !== 'EUR' || !(item.price > 0)) return { ok: false, reason: 'prix illisible' };
     if (seg.mutedBrands?.length && seg.mutedBrands.includes(normalize(item.brand ?? ''))) return { ok: false, reason: 'marque désactivée' };
     if (seg.conditions?.length && !seg.conditions.includes(normalize(item.condition ?? ''))) return { ok: false, reason: 'état non voulu' };
+    if (seg.sizes?.length && !sizeMatches(item.size, seg.sizes)) return { ok: false, reason: 'taille non voulue' };
     const pricing = this._itemPricing(rt, item, segPricing);
     if (!pricing) return { ok: false, reason: `pas de prix moyen pour la marque « ${item.brand || '?'} »` };
     if (pricing.cap !== null && item.price > pricing.cap + 1e-9) return { ok: false, reason: 'au-dessus du seuil' };

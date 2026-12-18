@@ -187,6 +187,8 @@ function parseFeed(f, i, names, env = {}) {
     // pas d'envoi dans le salon principal, seulement dans les salons par marque.
     fast: f.fast === true,
     mainChannel: f.mainChannel !== false,
+    // Tailles voulues pour tout le feed (vérifiées par le bot sur chaque annonce) ; vide = toutes.
+    sizes: f.sizes === undefined || f.sizes === null ? [] : wordList(f.sizes, `${where}.sizes`).map((x) => x.toUpperCase()),
     statusIds,
     reference,
     minPrice: num(f.minPrice, 0, { min: 0, max: 100000, name: `${where}.minPrice` }),
@@ -262,6 +264,7 @@ export function buildSegments(feeds, { labelFor } = {}) {
       postAll: feed.discount === 0,
       fast: feed.fast,
       mainChannel: feed.mainChannel,
+      sizes: feed.sizes,
       reference: feed.reference,
       minPrice: feed.minPrice,
       maxPrice: feed.maxPrice,
@@ -333,6 +336,8 @@ export function sizeMatches(label, sizes) {
   return String(label ?? '')
     .split(/[\/·]/)
     .map((x) => x.trim().toUpperCase())
+    // Une demi-pointure (« 42,5 ») compte pour la pointure entière (« 42 »).
+    .flatMap((x) => (/^\d+[.,]5$/.test(x) ? [x, x.replace(/[.,]5$/, '')] : [x]))
     .some((x) => x && wanted.has(x));
 }
 

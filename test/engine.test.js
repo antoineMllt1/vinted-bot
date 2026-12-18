@@ -453,3 +453,13 @@ test('une même annonce peut partir dans deux feeds différents, mais une seule 
   await t.run(10);
   assert.deepEqual(t.alerts.map((x) => x.seg.feedName).sort(), ['Flux', 'Revente']);
 });
+
+test('tailles du feed : les annonces d\'une autre taille sont écartées', async () => {
+  const t = setup({ segments: [segment({ key: 'f', postAll: true, discount: 0, sizes: ['S', 'M'] })] });
+  t.client.listings.set(53, []);
+  await t.run(20);
+  const top = t.client.frontierId();
+  t.client.listings.get(53).unshift(makeItem(top - 1, 10, { size: 'M / 38' }), makeItem(top - 2, 10, { size: 'XL' }), makeItem(top - 3, 10, { size: '' }));
+  await t.run(5);
+  assert.deepEqual(t.alerts.map((a) => a.item.size), ['M / 38']);
+});

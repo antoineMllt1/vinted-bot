@@ -424,11 +424,14 @@ export class ControlPanel {
     this.fetchImpl = fetchImpl;
     this.note = '';
     this.queue = Promise.resolve();
+    this.listeners = []; // autres panneaux qui partagent la connexion du bot (salon du flux)
     this.gateway = new GatewayImpl({
       token: this.token,
       log,
       onDispatch: (type, data) => {
-        if (type === 'INTERACTION_CREATE') this.handle(data);
+        if (type !== 'INTERACTION_CREATE') return;
+        this.handle(data);
+        for (const fn of this.listeners) fn(data);
       },
       ...gatewayOptions,
     });
@@ -441,6 +444,11 @@ export class ControlPanel {
 
   stop() {
     this.gateway.stop();
+  }
+
+  /** Transmet aussi chaque clic à un autre panneau (une seule connexion Discord pour le bot). */
+  addListener(fn) {
+    this.listeners.push(fn);
   }
 
   async _api(method, path, body, { auth = true } = {}) {
