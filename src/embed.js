@@ -97,14 +97,14 @@ export function buildListingEmbed(seg, item, info, extra = null) {
 }
 
 /**
- * Photos en plus (3 au plus) : des cartes qui ne portent qu'une image et le même lien que la carte
+ * Photos en plus (2 au plus, soit 3 photos par carte) : des cartes qui ne portent qu'une image et le même lien que la carte
  * principale. Discord les réunit avec elle en une seule galerie.
  */
 export function buildPhotoEmbeds(item, extra) {
   const main = /^https:\/\//.test(extra?.photos?.[0] ?? '') ? extra.photos[0] : item.photoUrl;
   return (extra?.photos ?? [])
     .filter((u) => /^https:\/\//.test(u ?? '') && u !== main)
-    .slice(0, 3)
+    .slice(0, 2)
     .map((url) => ({ url: item.url, image: { url } }));
 }
 

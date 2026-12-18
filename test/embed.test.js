@@ -25,7 +25,7 @@ test('carte : vendeur en haut, puis publié, marque, taille, état et prix', () 
   assert.equal(e.footer.text, 'Revente');
 });
 
-test('carte du flux : drapeau, étoiles et nombre d\'avis, galerie de 4 photos au plus', () => {
+test('carte du flux : drapeau, étoiles et nombre d\'avis, galerie de 3 photos au plus', () => {
   const item = makeItem(42, 9, { seller: 'portici', sellerUrl: 'https://www.vinted.fr/member/7' });
   const photos = ['https://img/1.jpg', 'https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg', 'https://img/5.jpg'];
   const extra = { photos, seller: { rating: 4.9, feedbackCount: 65, country: 'IT' } };
@@ -33,9 +33,9 @@ test('carte du flux : drapeau, étoiles et nombre d\'avis, galerie de 4 photos a
   assert.equal(e.author.name, `${flagOf('IT')} portici · ★★★★★ 4,9/5 (65 avis)`);
   assert.equal(e.image.url, 'https://img/1.jpg');
   const more = buildPhotoEmbeds(item, extra);
-  assert.deepEqual(more.map((x) => x.image.url), ['https://img/2.jpg', 'https://img/3.jpg', 'https://img/4.jpg']);
+  assert.deepEqual(more.map((x) => x.image.url), ['https://img/2.jpg', 'https://img/3.jpg']);
   assert.ok(more.every((x) => x.url === e.url)); // même lien : Discord en fait une galerie
-  assert.equal(entryEmbeds({ embed: e, extraEmbeds: more }).length, 4);
+  assert.equal(entryEmbeds({ embed: e, extraEmbeds: more }).length, 3);
   // Vendeur sans avis, et détails absents.
   const none = buildListingEmbed(seg, item, { reference: null, discount: null, sample: 0, detectedAt: at }, { photos: [], seller: { rating: null, feedbackCount: 0, country: '' } });
   assert.equal(none.author.name, 'portici · aucun avis');

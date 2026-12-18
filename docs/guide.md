@@ -97,7 +97,7 @@ d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
   prix min / max, les tailles (vêtements et pointures) et les articles (chaussures comprises).
 - `"sizes"` sur le feed : seules ces tailles passent, dans tous ses salons.
 - Les cartes d'un feed `"fast"` portent la note du vendeur (étoiles, nombre d'avis, pays) et jusqu'à
-  4 photos. Le bot lit pour cela le dressing du vendeur (photos, en premier) puis son profil public (note,
+  3 photos. Le bot lit pour cela le dressing du vendeur (photos, en premier) puis son profil public (note,
   gardée 1 h par vendeur) : une lecture toutes les 1,5 s au plus, car Vinted refuse un rythme plus
   rapide (429). Quand des cartes attendent, la note d'un nouveau vendeur est sautée pour garder les
   photos ; au-delà de 8 cartes en attente, les suivantes partent sans détails. Au premier refus :
