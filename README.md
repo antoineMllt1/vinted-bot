@@ -99,6 +99,21 @@ Les alertes continuent de passer par les webhooks.
 
 Pour laisser tourner le bot : double-clique sur `start-bot.cmd` (il se relance tout seul en cas d'arrêt).
 
+## Faire tourner le bot en ligne (sans ton ordinateur)
+
+Le bot est prévu pour un hébergeur comme Railway : un service Node.js toujours allumé, plus un petit
+disque persistant.
+
+- Commande de démarrage : `node src/index.js`.
+- Variable `DATA_DIR` = dossier du disque persistant (par exemple `/data`). `config.json` et la mémoire
+  du bot (annonces déjà vues, prix moyens) y sont gardés d'un déploiement à l'autre. Au premier
+  lancement, `config.seed.json` y est copié comme réglages de départ ; ensuite, c'est le salon de
+  réglages Discord qui les modifie.
+- Les secrets de `.env` (webhooks, jeton du bot, identifiant du salon de réglages) se mettent dans les
+  variables du service, jamais dans le dépôt.
+- Un seul bot à la fois : s'il tourne en ligne, n'utilise plus `start-bot.cmd` sur ton PC, sinon chaque
+  annonce arrive en double.
+
 ## Comment ça marche
 
 - **Le prix moyen** n'est pas fourni par Vinted. Pour chaque marque et chaque type d'article (« sweat homme
