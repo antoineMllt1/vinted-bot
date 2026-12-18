@@ -143,6 +143,51 @@ Les alertes continuent de passer par les webhooks.
 
 Pour laisser tourner le bot : double-clique sur `start-bot.cmd` (il se relance tout seul en cas d'arrêt).
 
+## Allumer et éteindre les bots (et le mode nuit)
+
+Dans le même salon de réglages, un troisième message, **⚡ Marche / arrêt des bots**, allume ou éteint
+le bot Vinted et les autres bots du projet Railway (un service Railway par bot) :
+
+- **un bouton par bot** : vert « Allumé », rouge « Éteint » ; un clic bascule. Jaune « démarrage… »
+  pendant que Railway relance un bot (une à deux minutes : le message se met à jour tout seul) ;
+- **🌙 Tout éteindre**, **☀️ Tout rallumer**, **🔄 Actualiser** (relit l'état réel sur Railway) ;
+- **Mode nuit** : une plage horaire, en heure de Paris (23 h–7 h, 0 h–7 h, 0 h–8 h, 1 h–8 h, 1 h–9 h,
+  2 h–8 h, 2 h–9 h, 3 h–9 h), et les bots concernés (par défaut : tous). À l'heure de début, le bot
+  éteint ceux qui tournent ; à l'heure de fin, il rallume **ceux qu'il a éteints**, et eux seuls : un
+  bot éteint à la main (avant ou pendant la nuit) reste éteint. Un redémarrage pendant la nuit ne
+  change rien ; si le bot était arrêté à l'heure de fin, il rallume ce qu'il faut dès son retour.
+  Choisir une plage en pleine nuit ne coupe rien d'un coup (« Tout éteindre » sert à ça) : elle
+  s'applique la nuit suivante. Désactiver le mode nuit en pleine nuit rallume ce qu'il avait éteint.
+- Le bot Vinted ne s'éteint pas vraiment (il ne pourrait plus se rallumer) : « éteint » met **toute
+  la veille Vinted en pause**, flux perso et VIP compris (c'est le même réglage que le bouton
+  « Mettre en pause » du premier message). La connexion à Discord reste ouverte.
+- Réservé aux membres qui ont le droit « Administrateur » ou « Gérer le serveur ».
+- Messages du mode nuit (« 🌙 Mode nuit : … éteint(s) », « ☀️ … rallumé(s) ») : dans le salon de la
+  variable `DISCORD_LOG_CHANNEL_ID` si elle existe, sinon dans les logs du bot.
+
+Variables à ajouter au service du bot Vinted sur Railway :
+
+| Variable | Valeur |
+| --- | --- |
+| `RAILWAY_TOKEN` | jeton de **projet** Railway (voir ci-dessous) |
+| `POWER_SERVICES` | les autres bots, `Nom=numéro-du-service` séparés par des virgules, par exemple `Retours en stock=<numéro>,Calendrier des sorties=<numéro>` (9 au plus) |
+| `DISCORD_LOG_CHANNEL_ID` | facultatif : salon où le mode nuit écrit ce qu'il fait |
+
+- **Créer le jeton** : sur Railway, ouvre le projet > **Settings** > **Tokens**, crée un jeton pour
+  l'environnement **production** et copie-le dans `RAILWAY_TOKEN`. Ce jeton ne donne accès qu'à ce
+  projet et cet environnement ; ne le mets jamais dans un fichier du dépôt.
+- **Trouver le numéro d'un service** : ouvre le service sur Railway ; son numéro est dans l'adresse
+  de la page, après `/service/` (de la forme `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`). On peut aussi le
+  lire dans **Settings** du service, ou dans la variable `RAILWAY_SERVICE_ID` de ce service.
+- Ne mets pas le bot Vinted lui-même dans `POWER_SERVICES` : il est déjà dans le panneau (et serait
+  ignoré).
+- Sans `RAILWAY_TOKEN`, le panneau marche pour le bot Vinted et affiche « clé Railway manquante » pour
+  les autres. Un jeton refusé ou un service introuvable s'affichent dans le message, et en privé à
+  la personne qui a cliqué.
+- Éteindre un bot = arrêter son déploiement en cours sur Railway (il ne coûte plus rien) ; le
+  rallumer = relancer son dernier déploiement, avec le même code (une nouvelle construction, donc une
+  à deux minutes). Un envoi de code sur GitHub rallume aussi un bot éteint.
+
 ## Ajouter un VIP (un salon privé où il règle son propre flux)
 
 Un VIP reçoit **en direct** les bonnes affaires du flux principal (le premier feed actif, celui du salon
@@ -254,4 +299,4 @@ disque persistant.
 
 ## Tests
 
-`node --test` lance les 140 tests automatiques (aucune requête réseau).
+`node --test` lance les 159 tests automatiques (aucune requête réseau).

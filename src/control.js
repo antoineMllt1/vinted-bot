@@ -44,6 +44,15 @@ export const IDS = {
 /** Erreur à montrer telle quelle à la personne qui a cliqué. */
 export class ControlError extends Error {}
 
+/** Vrai si l'auteur du clic a le droit « Administrateur » ou « Gérer le serveur ». */
+export function isManager(member) {
+  try {
+    return (BigInt(member?.permissions ?? 0) & (ADMINISTRATOR | MANAGE_GUILD)) !== 0n;
+  } catch {
+    return false; // champ absent ou illisible : aucune permission
+  }
+}
+
 const euros = (n) => `${Number(n).toFixed(2).replace('.', ',')} €`;
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const sig = (ids) => [...new Set(ids)].sort((a, b) => a - b).join(',');
@@ -586,13 +595,7 @@ export class ControlPanel {
     const who = user.global_name || user.username || 'quelqu’un';
 
     if (String(i.channel_id) !== this.channelId) return tell('Ces réglages ne fonctionnent que dans le salon prévu pour.');
-    let permissions = 0n;
-    try {
-      permissions = BigInt(i.member?.permissions ?? 0);
-    } catch {
-      /* champ absent ou illisible : aucune permission */
-    }
-    if (!(permissions & (ADMINISTRATOR | MANAGE_GUILD))) return tell('Seul un administrateur du serveur peut régler le bot.');
+    if (!isManager(i.member)) return tell('Seul un administrateur du serveur peut régler le bot.');
 
     const raw = await readRawConfig(this.root);
     const fromBrands = id.startsWith(IDS.brands);

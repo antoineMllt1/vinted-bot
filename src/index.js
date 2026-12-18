@@ -43,6 +43,8 @@ import { SECTIONS, loadPresets, matchBrand, parseSections, resolveCategories } f
 import { DelayedRelay } from './free.js';
 import { IdFrontier } from './frontier.js';
 import { createLogger, serialQueue, sleep } from './log.js';
+import { PowerPanel, parsePowerServices } from './power.js';
+import { RailwayClient } from './railway.js';
 import { Router } from './router.js';
 import { Session } from './session.js';
 import { SeenStore } from './store.js';
@@ -613,6 +615,7 @@ async function cmdRun({ dryRun }) {
 
   // Salon de réglages : boutons et menus dans Discord (facultatif, demande un vrai bot).
   let panel = null;
+  let power = null; // marche / arrêt des bots, dans le même salon
   const { botToken, controlChannelId } = config.discord;
   if (!dryRun && botToken && controlChannelId) {
     const presets = await loadPresets(PRESETS_FILE);
@@ -635,7 +638,11 @@ async function cmdRun({ dryRun }) {
       store,
       log,
       searchBrand: (name) => resolveBrandOnline(name, client),
-      onChange: reload,
+      onChange: async () => {
+        await reload();
+        // Le bouton pause de ce message et le panneau marche / arrêt montrent le même état.
+        await power?.publish().catch((err) => log.warn(`Marche / arrêt : message non mis à jour (${err.message}).`));
+      },
       getStatus,
       free: Boolean(relay),
       serial,
@@ -678,6 +685,36 @@ async function cmdRun({ dryRun }) {
         }
       }
     }
+    // Marche / arrêt des bots et mode nuit : un message de plus dans le salon de réglages.
+    if (panel) {
+      const main = panel;
+      const { services, problems } = parsePowerServices(process.env);
+      for (const problem of problems) log.warn(problem);
+      const railwayToken = String(process.env.RAILWAY_TOKEN ?? '').trim();
+      if (services.length && !railwayToken) log.warn('POWER_SERVICES est rempli mais RAILWAY_TOKEN manque : seuls les boutons du bot Vinted fonctionnent.');
+      power = new PowerPanel({
+        api: (...args) => main._api(...args),
+        channelId: controlChannelId,
+        root: DATA_ROOT,
+        store,
+        log,
+        services,
+        railway: railwayToken ? new RailwayClient({ token: railwayToken }) : null,
+        serial,
+        onVintedChange: async () => {
+          await reload();
+          await main.publish().catch((err) => log.warn(`Salon de réglages : message non mis à jour (${err.message}).`));
+        },
+        logChannelId: process.env.DISCORD_LOG_CHANNEL_ID,
+      });
+      main.addListener((interaction) => power.handle(interaction));
+      try {
+        await power.start();
+        log.info(`Marche / arrêt des bots prêt : Vinted${services.length ? ` + ${services.map((s) => s.name).join(', ')}` : ''}.`);
+      } catch (err) {
+        log.error(`Marche / arrêt des bots indisponible : ${describeError(err)}`);
+      }
+    }
   } else if (!dryRun && (botToken || controlChannelId) && !(botToken && controlChannelId)) {
     log.warn('Salon de réglages : il faut à la fois DISCORD_BOT_TOKEN et DISCORD_CONTROL_CHANNEL_ID dans .env.');
   }
@@ -717,6 +754,7 @@ async function cmdRun({ dryRun }) {
 
   clearInterval(statsTimer);
   unwatchFile(file);
+  power?.stop();
   panel?.stop();
   relay?.stop(); // les cartes gratuites encore en attente sont perdues : c'est voulu
   await router.flush(5000);
