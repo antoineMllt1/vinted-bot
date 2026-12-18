@@ -35,7 +35,8 @@ import {
 import { DiscordSender, resolveDestination } from './discord.js';
 import { ControlPanel } from './control.js';
 import { FluxPanel } from './flux-panel.js';
-import { buildListingEmbed, buildSystemEmbed, euros, sampleListing } from './embed.js';
+import { buildListingEmbed, buildPhotoEmbeds, buildSystemEmbed, euros, sampleListing } from './embed.js';
+import { Enricher } from './enrich.js';
 import { Engine } from './engine.js';
 import { SECTIONS, loadPresets, matchBrand, parseSections, resolveCategories } from './feeds.js';
 import { IdFrontier } from './frontier.js';
@@ -531,6 +532,8 @@ async function cmdRun({ dryRun }) {
   frontier.seedRate(store.meta.idRate);
   const settings = pickSettings(config);
   const router = new Router(config, log);
+  // Détails en plus pour les cartes du flux (désactivables avec ENRICH=0).
+  const enricher = process.env.ENRICH === '0' ? null : new Enricher({ client, log });
 
   const onListing = (seg, item, info) => {
     const versus = info.reference ? `${Math.round(info.discount * 100)} % sous le prix moyen de ${euros(info.reference)}, ` : '';
@@ -538,11 +541,16 @@ async function cmdRun({ dryRun }) {
       `ALERTE ${seg.feedName} : ${item.brand ? `[${item.brand}] ` : ''}${item.title} — ${euros(item.price)} (${versus}en ligne depuis ~${Math.round(info.ageSeconds)} s) ${item.url}`,
     );
     if (dryRun) return;
-    router.send(seg, {
-      embed: buildListingEmbed(seg, item, info),
-      mention: seg.mention,
-      meta: { id: item.id, detectedAt: info.detectedAt },
-    }, item);
+    const deliver = (extra) =>
+      router.send(seg, {
+        embed: buildListingEmbed(seg, item, info, extra),
+        extraEmbeds: buildPhotoEmbeds(item, extra),
+        mention: seg.mention,
+        meta: { id: item.id, detectedAt: info.detectedAt },
+      }, item);
+    // Flux prioritaire : note du vendeur et toutes les photos (quelques secondes au plus).
+    if (seg.fast && enricher) enricher.enrich(item).then(deliver, () => deliver(null));
+    else deliver(null);
   };
   const onSystem = (event) => {
     if (dryRun) return;

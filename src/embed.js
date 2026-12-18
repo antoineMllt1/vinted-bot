@@ -19,17 +19,39 @@ const discountColor = (discount) => {
   return 0x2f9e44;
 };
 
+/** Drapeau du pays (code ISO à deux lettres), ou rien. */
+export function flagOf(code) {
+  const cc = String(code ?? '').toUpperCase();
+  return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+}
+
+/** « ★★★★☆ » d'après une note sur 5. */
+export function starsOf(rating) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+/** Ligne du vendeur en haut de la carte : drapeau, pseudo, note et nombre d'avis quand on les a. */
+function sellerLine(item, seller) {
+  const parts = [[flagOf(seller?.country), item.seller].filter(Boolean).join(' ')];
+  if (item.business) parts.push('pro');
+  if (seller) {
+    parts.push(seller.feedbackCount > 0 && Number.isFinite(seller.rating) ? `${starsOf(seller.rating)} (${seller.feedbackCount})` : 'aucun avis');
+  }
+  return clamp(parts.join(' · '), 256);
+}
+
 /**
- * Carte d'une annonce : photo, prix, taille, état, vendeur, heure de mise en ligne.
+ * Carte d'une annonce : vendeur (note, pays), titre, photo, heure de mise en ligne, marque, taille,
+ * état et prix. Le nom du vendeur est du texte brut pour Discord (aucune mise en forme possible).
  * @param {object} seg segment (feed + catégories)
  * @param {object} item annonce normalisée
  * @param {{reference: number|null, discount: number|null, sample: number, detectedAt: number, postedAt?: number}} info
+ * @param {{photos?: string[], seller?: {rating: number|null, feedbackCount: number, country: string}|null}|null} [extra]
+ *   détails lus en plus (flux) : note du vendeur et toutes les photos
  */
-export function buildListingEmbed(seg, item, info) {
-  const lines = [`## ${euros(item.price)}`];
-  if (item.totalPrice && item.totalPrice > item.price) {
-    lines.push(`${euros(item.totalPrice)} avec la protection acheteurs`);
-  }
+export function buildListingEmbed(seg, item, info, extra = null) {
+  const lines = [];
   const hasReference = Number.isFinite(info.reference) && info.reference > 0 && Number.isFinite(info.discount);
   if (hasReference) {
     const pct = Math.round(info.discount * 100);
@@ -40,22 +62,15 @@ export function buildListingEmbed(seg, item, info) {
     );
   }
 
-  const fields = [];
-  if (item.size) fields.push({ name: 'Taille', value: clamp(escapeMarkdown(item.size), 100), inline: true });
-  if (item.condition) fields.push({ name: 'État', value: clamp(escapeMarkdown(item.condition), 100), inline: true });
   // Vinted ne donne pas l'heure de publication dans ses listes : elle est estimée d'après le numéro
   // de l'annonce. Discord l'affiche en temps relatif (« il y a 2 minutes ») et la tient à jour.
   const posted = Math.min(info.postedAt ?? info.detectedAt, info.detectedAt);
-  fields.push({ name: 'Mis en ligne', value: `<t:${Math.floor(posted / 1000)}:R>`, inline: true });
-  if (item.seller) {
-    fields.push({
-      name: 'Vendeur',
-      value: item.sellerUrl
-        ? `[${clamp(escapeMarkdown(item.seller), 60)}](${item.sellerUrl})${item.business ? ' (pro)' : ''} · avis sur son profil`
-        : clamp(`${escapeMarkdown(item.seller)}${item.business ? ' (pro)' : ''}`, 100),
-      inline: true,
-    });
-  }
+  const fields = [{ name: '⏳ Publié', value: `<t:${Math.floor(posted / 1000)}:R>`, inline: true }];
+  if (item.brand) fields.push({ name: '🏷️ Marque', value: clamp(escapeMarkdown(item.brand), 100), inline: true });
+  if (item.size) fields.push({ name: '📏 Taille', value: clamp(escapeMarkdown(item.size), 100), inline: true });
+  if (item.condition) fields.push({ name: '💎 État', value: clamp(escapeMarkdown(item.condition), 100), inline: true });
+  const total = item.totalPrice && item.totalPrice > item.price ? ` | ≈ ${euros(item.totalPrice)} (TTC)` : '';
+  fields.push({ name: '💰 Prix', value: `**${euros(item.price)}**${total}`, inline: true });
 
   const footer = hasReference
     ? `${seg.feedName} · ${seg.label} · prix moyen calculé sur ${info.sample} annonces`
@@ -63,15 +78,31 @@ export function buildListingEmbed(seg, item, info) {
   const embed = {
     title: clamp(item.title || `Annonce ${item.id}`, 256),
     url: item.url,
-    description: lines.join('\n'),
     color: hasReference ? discountColor(info.discount) : brandColor(item.brand),
     fields,
     footer: { text: clamp(footer, 300) },
     timestamp: new Date(info.detectedAt).toISOString(),
   };
-  if (item.brand) embed.author = { name: clamp(item.brand, 100) };
-  if (/^https:\/\//.test(item.photoUrl)) embed.image = { url: item.photoUrl };
+  if (lines.length) embed.description = lines.join('\n');
+  if (item.seller) {
+    embed.author = { name: sellerLine(item, extra?.seller ?? null) };
+    if (/^https:\/\//.test(item.sellerUrl ?? '')) embed.author.url = item.sellerUrl;
+  }
+  const photos = [...(extra?.photos ?? []), item.photoUrl].filter((u) => /^https:\/\//.test(u ?? ''));
+  if (photos.length) embed.image = { url: photos[0] };
   return embed;
+}
+
+/**
+ * Photos en plus (3 au plus) : des cartes qui ne portent qu'une image et le même lien que la carte
+ * principale. Discord les réunit avec elle en une seule galerie.
+ */
+export function buildPhotoEmbeds(item, extra) {
+  const main = /^https:\/\//.test(extra?.photos?.[0] ?? '') ? extra.photos[0] : item.photoUrl;
+  return (extra?.photos ?? [])
+    .filter((u) => /^https:\/\//.test(u ?? '') && u !== main)
+    .slice(0, 3)
+    .map((url) => ({ url: item.url, image: { url } }));
 }
 
 /** Message d'information du bot lui-même (démarrage, pause, reprise). */

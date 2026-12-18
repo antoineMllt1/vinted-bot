@@ -94,6 +94,7 @@ export function normalizeItem(raw, siteOrigin = 'https://www.vinted.fr') {
     condition,
     photoUrl: typeof raw.photo?.url === 'string' ? raw.photo.url : '',
     seller: typeof raw.user?.login === 'string' ? raw.user.login : '',
+    sellerId: Number.isInteger(Number(raw.user?.id)) && Number(raw.user?.id) > 0 ? Number(raw.user.id) : null,
     // Profil du vendeur (ses avis y sont) : les résultats de recherche ne donnent pas la note.
     sellerUrl: Number.isInteger(Number(raw.user?.id)) && Number(raw.user?.id) > 0 ? `${siteOrigin}/member/${Number(raw.user.id)}` : '',
     business: raw.user?.business === true,
@@ -190,8 +191,8 @@ export class VintedClient {
   }
 
   /** GET authentifié ; sur un jeton refusé, on en redemande un et on réessaie une seule fois. */
-  async get(pathAndQuery) {
-    const url = `${this.apiOrigin}${pathAndQuery}`;
+  async get(pathAndQuery, origin = this.apiOrigin) {
+    const url = `${origin}${pathAndQuery}`;
     let token = await this._token();
     try {
       return await this._once(url, token);
@@ -210,6 +211,43 @@ export class VintedClient {
       if (err?.blocked) throw new VintedError('blocked', err.message, { status: err.status });
       throw new VintedError('network', `session : ${err.message}`);
     }
+  }
+
+  /**
+   * Profil public d'un vendeur : note (0 à 5), nombre d'avis, pays. Lecture simple, comme le site.
+   * @returns {Promise<{rating: number|null, feedbackCount: number, country: string, city: string}>}
+   */
+  async sellerProfile(userId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) throw new VintedError('bad_request', 'vendeur inconnu');
+    const { json } = await this.get(`/api/v2/users/${id}`, this.siteOrigin);
+    const u = json?.user;
+    if (!u || typeof u !== 'object') throw new VintedError('parse', 'réponse sans "user"');
+    const rep = toNumber(u.feedback_reputation);
+    return {
+      rating: rep === null ? null : Math.round(rep * 50) / 10,
+      feedbackCount: toNumber(u.feedback_count) ?? 0,
+      country: typeof u.country_iso_code === 'string' ? u.country_iso_code.toUpperCase() : '',
+      city: typeof u.city === 'string' ? u.city : '',
+    };
+  }
+
+  /**
+   * Toutes les photos d'une annonce, lues dans le dressing public du vendeur (l'annonce, toute
+   * récente, est en tête). Les résultats de recherche n'en donnent qu'une.
+   * @returns {Promise<string[]>} adresses des photos, la principale d'abord ; vide si introuvable
+   */
+  async itemPhotos(userId, itemId) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return [];
+    const { json } = await this.get(`/api/v2/wardrobe/${id}/items?page=1&per_page=20&order=newest`, this.siteOrigin);
+    const found = (Array.isArray(json?.items) ? json.items : []).find((x) => Number(x?.id) === Number(itemId));
+    const photos = Array.isArray(found?.photos) ? found.photos : [];
+    return photos
+      .slice()
+      .sort((a, b) => (b?.is_main === true) - (a?.is_main === true) || (Number(a?.image_no) || 0) - (Number(b?.image_no) || 0))
+      .map((p) => p?.url)
+      .filter((url) => typeof url === 'string' && url.startsWith('https://'));
   }
 
   /**

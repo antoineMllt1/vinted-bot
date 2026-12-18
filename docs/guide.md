@@ -96,6 +96,10 @@ d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
   peuvent régler) et, si le feed ne s'appelle pas « Flux », `FLUX_FEED_NAME`. Ce salon propose le
   prix min / max, les tailles (vêtements et pointures) et les articles (chaussures comprises).
 - `"sizes"` sur le feed : seules ces tailles passent, dans tous ses salons.
+- Les cartes d'un feed `"fast"` portent la note du vendeur (étoiles, nombre d'avis, pays) et jusqu'à
+  4 photos. Le bot lit pour cela le profil public du vendeur et son dressing : une lecture toutes les
+  1,5 s au plus, note gardée 1 h par vendeur, pause de 30 min au premier refus de Vinted (la carte part
+  alors sans ces détails). Chaque carte attend 6 s au plus. `ENRICH=0` désactive ces lectures.
 
 Tu peux aussi modifier `config.json` à la main (voir [`config.example.json`](../config.example.json)) : il est relu automatiquement.
 

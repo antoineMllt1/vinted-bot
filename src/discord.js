@@ -30,6 +30,14 @@ export function clamp(text, max) {
 }
 
 /** Nombre de caractères comptés par Discord dans la limite de 6000 par message. */
+/**
+ * Cartes d'une notification : la carte principale, puis les photos en plus (même lien que la carte :
+ * Discord les réunit en une galerie de 4 images au plus).
+ */
+export function entryEmbeds(entry) {
+  return [entry.embed, ...(Array.isArray(entry.extraEmbeds) ? entry.extraEmbeds.slice(0, 3) : [])];
+}
+
 export function embedSize(embed) {
   let n = (embed.title?.length ?? 0) + (embed.description?.length ?? 0);
   n += embed.footer?.text?.length ?? 0;
@@ -156,12 +164,15 @@ export class DiscordSender {
   _takeBatch() {
     const batch = [];
     let chars = 0;
-    while (this.queue.length && batch.length < MAX_EMBEDS) {
+    let count = 0;
+    while (this.queue.length) {
       const next = this.queue[0];
-      const size = embedSize(next.embed);
-      if (batch.length && (next.solo || batch[0].solo || chars + size > MAX_EMBED_CHARS)) break;
+      const embeds = entryEmbeds(next);
+      const size = embeds.reduce((n, e) => n + embedSize(e), 0);
+      if (batch.length && (next.solo || batch[0].solo || chars + size > MAX_EMBED_CHARS || count + embeds.length > MAX_EMBEDS)) break;
       batch.push(this.queue.shift());
       chars += size;
+      count += embeds.length;
     }
     return batch;
   }
@@ -169,7 +180,7 @@ export class DiscordSender {
   _payload(batch) {
     const mentions = [...new Set(batch.map((e) => e.mention).filter(Boolean))];
     const body = {
-      embeds: batch.map((e) => e.embed),
+      embeds: batch.flatMap(entryEmbeds),
       allowed_mentions: allowedMentionsFor(mentions),
     };
     if (mentions.length) body.content = clamp(mentions.join(' '), 2000);
