@@ -272,6 +272,14 @@
             "Under Armour"
           ],
           "channelEnv": "DISCORD_CHANNEL_SAYA_UNDER_ARMOUR"
+        },
+        {
+          "name": "saya-tout",
+          "brands": [
+            "Nike",
+            "Under Armour"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_SAYA_TOUT"
         }
       ]
     }

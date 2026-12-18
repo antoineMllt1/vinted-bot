@@ -94,6 +94,8 @@ export function normalizeItem(raw, siteOrigin = 'https://www.vinted.fr') {
     condition,
     photoUrl: typeof raw.photo?.url === 'string' ? raw.photo.url : '',
     seller: typeof raw.user?.login === 'string' ? raw.user.login : '',
+    // Profil du vendeur (ses avis y sont) : les résultats de recherche ne donnent pas la note.
+    sellerUrl: Number.isInteger(Number(raw.user?.id)) && Number(raw.user?.id) > 0 ? `${siteOrigin}/member/${Number(raw.user.id)}` : '',
     business: raw.user?.business === true,
     promoted: raw.promoted === true,
     favourites: toNumber(raw.favourite_count) ?? 0,

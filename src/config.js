@@ -363,11 +363,24 @@ export function mergeSeedFeeds(live, seed) {
     replaced.push(s.name.trim());
     return structuredClone(s);
   });
-  if (!toAdd.length && !replaced.length && names.length === known.length) return { raw: live, added: [], replaced: [] };
+  // Un salon par marque ajouté au fichier de départ (nom encore absent en ligne) rejoint le feed en
+  // ligne sans toucher à ses autres réglages : les salons ne se règlent pas depuis Discord.
+  const channelsAdded = [];
+  const merged = feeds.map((f) => {
+    const s = seedFeeds.find((x) => typeof f?.name === 'string' && lower(x.name) === lower(f.name));
+    if (!s || !Array.isArray(s.channels) || replaced.includes(s.name.trim())) return f;
+    const have = new Set((Array.isArray(f.channels) ? f.channels : []).map((c) => lower(String(c?.name ?? ''))));
+    const extra = s.channels.filter((c) => c && typeof c.name === 'string' && !have.has(lower(c.name)));
+    if (!extra.length) return f;
+    channelsAdded.push(...extra.map((c) => `${f.name} → ${c.name}`));
+    return { ...f, channels: [...(Array.isArray(f.channels) ? f.channels : []), ...structuredClone(extra)] };
+  });
+  if (!toAdd.length && !replaced.length && !channelsAdded.length && names.length === known.length) return { raw: live, added: [], replaced: [], channelsAdded: [] };
   return {
-    raw: { ...live, feeds: [...feeds, ...structuredClone(toAdd)], seededFeeds: names },
+    raw: { ...live, feeds: [...merged, ...structuredClone(toAdd)], seededFeeds: names },
     added: toAdd.map((f) => f.name.trim()),
     replaced,
+    channelsAdded,
   };
 }
 

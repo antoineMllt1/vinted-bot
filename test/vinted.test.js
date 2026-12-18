@@ -38,7 +38,7 @@ test('normalizeItem : taille, état, marque et adresse complète', () => {
     total_item_price: { amount: '11.2', currency_code: 'EUR' },
     item_box: { first_line: 'Nike', second_line: 'L · Bon état' },
     photo: { url: 'https://images1.vinted.net/a.webp' },
-    user: { login: 'bob', business: true },
+    user: { id: 42, login: 'bob', business: true },
     promoted: false,
     favourite_count: 3,
   });
@@ -54,6 +54,7 @@ test('normalizeItem : taille, état, marque et adresse complète', () => {
     condition: 'Bon état',
     photoUrl: 'https://images1.vinted.net/a.webp',
     seller: 'bob',
+    sellerUrl: 'https://www.vinted.fr/member/42',
     business: true,
     promoted: false,
     favourites: 3,

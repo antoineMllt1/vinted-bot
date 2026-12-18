@@ -312,3 +312,14 @@ test('réglages de départ : un feed marqué d\'une version plus haute remplace 
   assert.deepEqual(first.raw.feeds[1].channels[0].sizes, ['S']);
   assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
 });
+
+test('réglages de départ : un nouveau salon rejoint le feed en ligne sans toucher à ses réglages', () => {
+  const live = { feeds: [{ name: 'Flux', maxPrice: 22, sizes: ['M'], seedVersion: 3, channels: [{ name: 'nike', brands: ['Nike'] }] }], seededFeeds: ['Flux'] };
+  const seed = { feeds: [{ name: 'Flux', maxPrice: 30, seedVersion: 3, channels: [{ name: 'nike', brands: ['Nike'] }, { name: 'tout', brands: ['Nike', 'Under Armour'] }] }] };
+  const first = mergeSeedFeeds(live, seed);
+  assert.deepEqual(first.channelsAdded, ['Flux → tout']);
+  assert.equal(first.raw.feeds[0].maxPrice, 22);
+  assert.deepEqual(first.raw.feeds[0].sizes, ['M']);
+  assert.deepEqual(first.raw.feeds[0].channels.map((c) => c.name), ['nike', 'tout']);
+  assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
+});

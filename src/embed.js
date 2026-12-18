@@ -50,7 +50,9 @@ export function buildListingEmbed(seg, item, info) {
   if (item.seller) {
     fields.push({
       name: 'Vendeur',
-      value: clamp(`${escapeMarkdown(item.seller)}${item.business ? ' (pro)' : ''}`, 100),
+      value: item.sellerUrl
+        ? `[${clamp(escapeMarkdown(item.seller), 60)}](${item.sellerUrl})${item.business ? ' (pro)' : ''} · avis sur son profil`
+        : clamp(`${escapeMarkdown(item.seller)}${item.business ? ' (pro)' : ''}`, 100),
       inline: true,
     });
   }

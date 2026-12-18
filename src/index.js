@@ -766,12 +766,13 @@ async function main() {
       const live = await readRawConfig(DATA_ROOT);
       const seed = existsSync(SEED_FILE) ? JSON.parse(await readFile(SEED_FILE, 'utf8')) : null;
       if (live && seed) {
-        const { raw, added, replaced } = mergeSeedFeeds(live, seed);
+        const { raw, added, replaced, channelsAdded } = mergeSeedFeeds(live, seed);
         if (raw !== live) {
           parseConfig(raw, process.env); // jamais de réglages invalides écrits sur le disque
           await writeRawConfig(DATA_ROOT, raw);
           if (added.length) out(`Nouveau(x) feed(s) repris des réglages de départ : ${added.join(', ')}.`);
           if (replaced.length) out(`Feed(s) mis à jour depuis les réglages de départ : ${replaced.join(', ')}.`);
+          if (channelsAdded.length) out(`Salon(s) ajouté(s) depuis les réglages de départ : ${channelsAdded.join(', ')}.`);
         }
       }
     } catch (err) {
