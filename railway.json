@@ -1,7 +1,0 @@
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "deploy": {
-    "startCommand": "node src/index.js",
-    "restartPolicyType": "ALWAYS"
-  }
-}
