@@ -99,7 +99,8 @@ export class Engine {
     // Les prix moyens se calculent marque par marque (la première du feed d'abord, dans toutes
     // ses catégories) : chaque recherche devient ainsi utile au bout de quelques requêtes.
     this.units = new Map([...units.values()].sort((x, y) => x.order - y.order).map((u) => [u.key, u]));
-    this.store.prune([...new Set([...next.keys(), ...units.keys()])]);
+    const retained = segments.flatMap((seg) => seg.retainKeys ?? []);
+    this.store.prune([...new Set([...next.keys(), ...units.keys(), ...retained])]);
   }
 
   _ref(key) {

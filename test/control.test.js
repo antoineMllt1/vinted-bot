@@ -141,6 +141,11 @@ test('les messages respectent les limites de Discord et reflètent les réglages
   }
   const select = (id) => main.components.flatMap((r) => r.components).find((c) => c.custom_id === id);
   assert.deepEqual(select(IDS.discount).options.filter((o) => o.default).map((o) => o.value), ['20']);
+  assert.equal(select(IDS.discount).options[0].value, '0', 'toutes les annonces : premier choix du menu');
+  assert.match(select(IDS.discount).options[0].label, /Toutes les annonces/);
+  const all = buildMainPanel(applyAction(raw, { type: 'discount', value: '0' }, ctx).raw, ctx);
+  assert.match(all.embeds[0].fields[0].value, /Toutes/);
+  assert.equal(all.components[0].components[0].options.filter((o) => o.default)[0].value, '0');
   assert.deepEqual(select(IDS.cats).options.filter((o) => o.default).map((o) => o.value), ['t-shirt', 'polo']);
   assert.deepEqual(select(IDS.cond).options.filter((o) => o.default).map((o) => o.value), ['6']);
   assert.match(main.embeds[0].description, /En marche/);

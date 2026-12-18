@@ -302,6 +302,17 @@ test('setSegments conserve l’état des segments inchangés et oublie les autre
   assert.equal(t.store.searches.has('seg-nike'), false);
 });
 
+test('passer en « toutes les annonces » puis revenir à une remise garde les prix moyens déjà calculés', async () => {
+  const t = setup();
+  t.client.listings.set(53, []);
+  await t.run(25);
+  assert.ok(t.engine._ref('seg-nike'), 'le prix moyen est calculé');
+  t.engine.setSegments([segment({ key: 'all', postAll: true, discount: 0, retainKeys: ['seg-nike'] })]);
+  assert.ok(t.store.searches.has('seg-nike'), 'gardé pendant le mode « toutes les annonces »');
+  t.engine.setSegments([segment()]);
+  assert.equal(t.engine.pricing(t.engine.rt.get('seg-nike')).cap, 8, 'seuil disponible tout de suite, sans recalcul');
+});
+
 test('mode « tout poster » : aucune attente de prix moyen, tout ce qui est récent part, quel que soit le prix', async () => {
   const t = setup({ segments: [segment({ key: 'all', postAll: true, discount: 0, brandIds: [53, 88], brands: ['Nike', 'Ralph Lauren'] })] });
   t.client.referencePrices.clear();

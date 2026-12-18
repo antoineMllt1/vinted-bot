@@ -262,7 +262,8 @@ export function buildSegments(feeds, { labelFor } = {}) {
     const brands = feed.brands.filter((b) => b.id);
     if (!brands.length) continue;
     if (feed.discount === 0) {
-      // Tout poster : une seule recherche pour tout le feed.
+      // Tout poster : une seule recherche pour tout le feed. Les prix moyens déjà calculés
+      // (« retainKeys ») restent en mémoire : revenir à une remise les retrouve tout de suite.
       const labels = feed.categories.map(labelOf);
       add(feed, {
         feedName: feed.name,
@@ -271,6 +272,9 @@ export function buildSegments(feeds, { labelFor } = {}) {
         brands: brands.map((b) => b.name).filter(Boolean),
         catalogIds: [...new Set(feed.categories.flatMap((c) => c.ids))].sort((a, b) => a - b),
         statusIds: feed.statusIds,
+        retainKeys: feed.categories.flatMap((cat) =>
+          brands.map((b) => segmentKey({ brandIds: [b.id], catalogIds: cat.ids, statusIds: feed.statusIds })),
+        ),
       });
       continue;
     }

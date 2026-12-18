@@ -207,6 +207,22 @@ test('remise 0 (« tout poster ») : tout le feed tient dans une seule recherche
   assert.equal(segs[0].label, 'Vêtements (Hommes) + Chaussures (Hommes)');
 });
 
+test('toutes les annonces : la recherche unique garde la liste des prix moyens du mode remise', () => {
+  const feed = (discount) => ({
+    name: 'Revente',
+    discount,
+    brands: [{ name: 'Nike', id: 53 }, { name: 'Ralph Lauren', id: 88 }],
+    categories: [{ label: 'T-shirt (Hommes)', ids: [77, 584] }, { label: 'Polo (Hommes)', ids: [5492] }],
+  });
+  const bargain = buildSegments(parseConfig({ feeds: [feed(20)] }, {}).feeds);
+  const all = buildSegments(parseConfig({ feeds: [feed(0)] }, {}).feeds);
+  const refKeys = bargain.flatMap((s) => s.refs.map((r) => r.key)).sort();
+  assert.equal(all.length, 1);
+  assert.equal(refKeys.length, 4);
+  assert.deepEqual([...all[0].retainKeys].sort(), refKeys);
+  assert.equal(bargain[0].retainKeys, undefined);
+});
+
 test('salons par marque : adresse lue dans .env ou dans config.json, transmise aux recherches', () => {
   const url = 'https://discord.com/api/webhooks/1/abc';
   const c = parseConfig(

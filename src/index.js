@@ -613,7 +613,8 @@ async function cmdRun({ dryRun }) {
       onChange: reload,
       getStatus: () => {
         const s = engine.summary();
-        return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s · prix moyens prêts : ${s.referencesReady}/${s.references}`;
+        const refs = s.references ? ` · prix moyens prêts : ${s.referencesReady}/${s.references}` : '';
+        return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s${refs}`;
       },
     });
     try {

@@ -14,7 +14,7 @@ import { sleep } from './log.js';
 
 const API = 'https://discord.com/api/v10';
 const USER_AGENT = 'DiscordBot (https://github.com/vinted-notifier, 1.0.0)';
-const DISCOUNTS = [10, 15, 20, 25, 30, 40, 50, 60, 70];
+const DISCOUNTS = [0, 10, 15, 20, 25, 30, 40, 50, 60, 70]; // 0 = toutes les annonces
 const STATUS_ORDER = [6, 1, 2, 3, 4];
 const MENU_SIZE = 25; // Discord : 25 choix au plus par menu
 const BRAND_MENUS = 5; // et 5 menus au plus par message
@@ -142,7 +142,7 @@ export function applyAction(raw, action, { presets }) {
       const n = Number(action.value);
       if (!Number.isFinite(n) || n < 0 || n >= 95) throw new ControlError('Remise invalide.');
       feed.discount = n;
-      return { raw: next, note: n === 0 ? 'tout est posté, sans condition de prix' : `remise minimale −${n} %` };
+      return { raw: next, note: n === 0 ? 'toutes les annonces, sans condition de prix' : `annonces à −${n} % sous le prix moyen ou mieux` };
     }
 
     case 'brands': {
@@ -233,7 +233,7 @@ export function buildMainPanel(raw, { presets, status = '', note = '' }) {
   const active = d.brands.filter((b) => !d.disabled.has(normalize(b.name)));
   const price = !d.minPrice && !d.maxPrice ? 'pas de limite' : `${d.minPrice ? `à partir de ${euros(d.minPrice)}` : ''}${d.minPrice && d.maxPrice ? ', ' : ''}${d.maxPrice ? `jusqu'à ${euros(d.maxPrice)}` : ''}`;
   const fields = [
-    { name: 'Remise minimale', value: d.discount === 0 ? 'aucune : tout est posté' : `**−${d.discount} %** sous le prix moyen`, inline: true },
+    { name: 'Annonces postées', value: d.discount === 0 ? '**Toutes**, sans condition de prix' : `**−${d.discount} %** sous le prix moyen ou mieux`, inline: true },
     { name: 'Prix', value: price, inline: true },
     { name: 'États acceptés', value: d.conditions.length ? d.conditions.map((id) => STATUSES[id]).join(', ') : 'tous', inline: true },
     { name: `Marques actives (${active.length}/${d.brands.length})`, value: list(active.map((b) => b.name), 'aucune') },
@@ -262,9 +262,9 @@ export function buildMainPanel(raw, { presets, status = '', note = '' }) {
     components: [
       select(
         IDS.discount,
-        'Remise minimale',
+        'Annonces à poster',
         discounts.map((n) => ({
-          label: n === 0 ? 'Tout poster (aucune remise exigée)' : `−${n} % sous le prix moyen`,
+          label: n === 0 ? 'Toutes les annonces (sans condition de prix)' : `−${n} % sous le prix moyen ou mieux`,
           value: String(n),
           default: n === d.discount,
         })),

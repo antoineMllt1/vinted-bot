@@ -79,7 +79,10 @@ Si `.env` contient `DISCORD_BOT_TOKEN` et `DISCORD_CONTROL_CHANNEL_ID`, le bot a
 deux messages avec des menus et des boutons. Chaque changement est écrit dans `config.json` et
 appliqué en quelques secondes, sans relancer le bot :
 
-- **Remise minimale** : de −10 % à −70 % sous le prix moyen (ou « tout poster »).
+- **Annonces à poster** : seulement celles à −10 % à −70 % sous le prix moyen, ou **toutes les
+  annonces**, sans condition de prix. Les prix moyens restent en mémoire quand on passe d'un mode à
+  l'autre. Attention au volume : toutes les annonces de 25 marques, c'est environ 2 par seconde ; le
+  bouton **Prix min / max** permet de ne garder que celles sous ton propre prix d'achat.
 - **Types d'article** : t-shirt, sweat, jogging, baskets… Chaque type ajouté = une recherche de plus,
   donc un cycle un peu plus long.
 - **États acceptés** : par exemple seulement « Neuf avec étiquette » et « Très bon état ».

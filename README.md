@@ -24,7 +24,7 @@ Tout se règle depuis un salon Discord, avec des menus et des boutons. Le bot to
   2 minutes côté Vinted.
 - **Trié.** Seules les annonces vraiment nouvelles et vraiment sous le prix du marché partent sur
   Discord. Le prix moyen est mesuré par le bot, marque par marque et rayon par rayon.
-- **Réglable sans toucher au code.** Remise minimale, marques, types d'article, états acceptés, prix,
+- **Réglable sans toucher au code.** Bonnes affaires seulement ou toutes les annonces, remise minimale, marques, types d'article, états acceptés, prix,
   mots-clés, pause : tout passe par un salon Discord et s'applique en quelques secondes.
 - **Léger.** Node.js seul, aucune bibliothèque externe. Le dialogue avec Discord (envoi, boutons,
   connexion temps réel) est écrit à la main.
