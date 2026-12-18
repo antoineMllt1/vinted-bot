@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Catalogs } from '../src/catalogs.js';
-import { ConfigError, buildSegments, mergeSeedFeeds, parseConfig, parseDiscount, segmentKey } from '../src/config.js';
+import { ConfigError, buildSegments, mergeSeedFeeds, parseConfig, parseDiscount, segmentKey, sizeMatches } from '../src/config.js';
 import { loadPresets, matchBrand, parseSections, resolveCategories } from '../src/feeds.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -292,4 +292,23 @@ test('réglages de départ : un nouveau feed arrive en ligne une seule fois, san
   assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
   const removed = { ...first.raw, feeds: first.raw.feeds.slice(0, 1) };
   assert.deepEqual(mergeSeedFeeds(removed, seed).added, []);
+});
+
+test('tailles par salon : XS, S, M, L acceptées sous toutes leurs formes, le reste écarté', () => {
+  const sizes = ['XS', 'S', 'M', 'L'];
+  for (const ok of ['M', 'M / 38 / 10', 's', 'XS / 34 / 6', 'S/M', 'L · 40']) assert.ok(sizeMatches(ok, sizes), ok);
+  for (const no of ['XL', 'XXS', '42', '10 ans / 140 cm', 'Taille unique', '', undefined]) assert.ok(!sizeMatches(no, sizes), String(no));
+  assert.ok(sizeMatches('', []));
+  const c = parseConfig({ feeds: [{ name: 'Flux', discount: 0, brands: [{ name: 'Nike', id: 53 }], channels: [{ brands: ['Nike'], channelId: '123456789012345678', sizes: ['xs', 's'] }] }] });
+  assert.deepEqual(c.feeds[0].channels[0].sizes, ['XS', 'S']);
+});
+
+test('réglages de départ : un feed marqué d\'une version plus haute remplace celui en ligne, une fois', () => {
+  const live = { feeds: [{ name: 'Revente', maxPrice: 28 }, { name: 'Flux', maxPrice: 30 }], seededFeeds: ['Revente', 'Flux'] };
+  const seed = { feeds: [{ name: 'Revente', maxPrice: 0 }, { name: 'Flux', maxPrice: 30, seedVersion: 2, channels: [{ brands: ['Nike'], sizes: ['S'] }] }] };
+  const first = mergeSeedFeeds(live, seed);
+  assert.deepEqual(first.replaced, ['Flux']);
+  assert.equal(first.raw.feeds[0].maxPrice, 28); // le feed réglé depuis Discord n'est pas touché
+  assert.deepEqual(first.raw.feeds[1].channels[0].sizes, ['S']);
+  assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
 });

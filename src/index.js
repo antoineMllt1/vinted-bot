@@ -25,9 +25,10 @@ import {
   configPath,
   loadConfig,
   loadDotEnv,
-  parseConfig,
   mergeSeedFeeds,
+  parseConfig,
   parseDiscount,
+  sizeMatches,
   readRawConfig,
   writeRawConfig,
 } from './config.js';
@@ -411,7 +412,7 @@ class Router {
             const missing = ch.webhookEnv || ch.channelEnv;
             throw new Error(missing ? `la variable ${missing} est absente du fichier .env` : 'aucune adresse de webhook ni aucun salon');
           }
-          routes.push({ brands: new Set(ch.brands.map(normalize)), sender: this._sender(dest) });
+          routes.push({ brands: new Set(ch.brands.map(normalize)), sizes: ch.sizes ?? [], sender: this._sender(dest) });
         } catch (err) {
           this.log.error(`Feed « ${seg.feedName} », salon « ${ch.name} » : ${err.message} — ce salon est ignoré.`);
         }
@@ -422,11 +423,13 @@ class Router {
   }
 
   /** Envoie dans le salon du feed (sauf « mainChannel: false »), puis dans chaque salon réservé à la marque. */
-  send(seg, entry, brand = '') {
+  send(seg, entry, item = {}) {
     const main = seg.mainChannel === false ? null : (this.bySegment.get(seg.key) ?? this.default);
     const targets = new Set(main ? [main] : []);
-    const b = normalize(brand);
-    for (const route of this.routes.get(seg.key) ?? []) if (route.brands.has(b)) targets.add(route.sender);
+    const b = normalize(item.brand ?? '');
+    for (const route of this.routes.get(seg.key) ?? []) {
+      if (route.brands.has(b) && sizeMatches(item.size, route.sizes)) targets.add(route.sender);
+    }
     for (const sender of targets) sender.enqueue(entry);
   }
 
@@ -538,7 +541,7 @@ async function cmdRun({ dryRun }) {
       embed: buildListingEmbed(seg, item, info),
       mention: seg.mention,
       meta: { id: item.id, detectedAt: info.detectedAt },
-    }, item.brand);
+    }, item);
   };
   const onSystem = (event) => {
     if (dryRun) return;
@@ -737,11 +740,12 @@ async function main() {
       const live = await readRawConfig(DATA_ROOT);
       const seed = existsSync(SEED_FILE) ? JSON.parse(await readFile(SEED_FILE, 'utf8')) : null;
       if (live && seed) {
-        const { raw, added } = mergeSeedFeeds(live, seed);
+        const { raw, added, replaced } = mergeSeedFeeds(live, seed);
         if (raw !== live) {
           parseConfig(raw, process.env); // jamais de réglages invalides écrits sur le disque
           await writeRawConfig(DATA_ROOT, raw);
           if (added.length) out(`Nouveau(x) feed(s) repris des réglages de départ : ${added.join(', ')}.`);
+          if (replaced.length) out(`Feed(s) mis à jour depuis les réglages de départ : ${replaced.join(', ')}.`);
         }
       }
     } catch (err) {

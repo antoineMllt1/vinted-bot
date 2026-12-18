@@ -251,8 +251,35 @@
             "Under Armour"
           ],
           "channelEnv": "DISCORD_CHANNEL_UNDER_ARMOUR"
+        },
+        {
+          "name": "saya-nike",
+          "brands": [
+            "Nike"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_SAYA_NIKE",
+          "sizes": [
+            "XS",
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        {
+          "name": "saya-under-armour",
+          "brands": [
+            "Under Armour"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_SAYA_UNDER_ARMOUR",
+          "sizes": [
+            "XS",
+            "S",
+            "M",
+            "L"
+          ]
         }
-      ]
+      ],
+      "seedVersion": 2
     }
   ],
   "referenceRefreshHours": 24

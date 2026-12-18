@@ -160,7 +160,11 @@ function parseFeed(f, i, names, env = {}) {
     const channelEnv = typeof c.channelEnv === 'string' ? c.channelEnv.trim() : '';
     if (channelEnv && !/^[A-Z][A-Z0-9_]*$/.test(channelEnv)) throw new ConfigError(`${at}.channelEnv : nom de variable invalide.`);
     const channelId = String(c.channelId ?? '').trim() || String((channelEnv && env[channelEnv]) || '').trim();
-    return { name: typeof c.name === 'string' && c.name.trim() ? c.name.trim() : list.join(' + '), brands: list, webhookEnv, webhookUrl, channelEnv, channelId };
+    // Tailles voulues dans ce salon (« XS », « S », « M », « L »…) ; vide = toutes les tailles.
+    const sizes = c.sizes === undefined ? [] : wordList(c.sizes, `${at}.sizes`).map((x) => x.toUpperCase());
+    const out = { name: typeof c.name === 'string' && c.name.trim() ? c.name.trim() : list.join(' + '), brands: list, webhookEnv, webhookUrl, channelEnv, channelId };
+    if (sizes.length) out.sizes = sizes;
+    return out;
   });
 
   // États acceptés, vérifiés par le bot sur chaque annonce (le prix moyen, lui, reste calculé
@@ -320,6 +324,19 @@ export function buildSegments(feeds, { labelFor } = {}) {
 export const configPath = (root) => resolve(root, 'config.json');
 
 /**
+ * La taille affichée par Vinted (« M », « M / 38 / 10 », « S/M », « 42 ») fait-elle partie de la liste ?
+ * Chaque morceau séparé par « / » est comparé ; une annonce sans taille ne passe pas.
+ */
+export function sizeMatches(label, sizes) {
+  if (!sizes?.length) return true;
+  const wanted = new Set(sizes.map((x) => String(x).trim().toUpperCase()));
+  return String(label ?? '')
+    .split(/[\/·]/)
+    .map((x) => x.trim().toUpperCase())
+    .some((x) => x && wanted.has(x));
+}
+
+/**
  * Ajoute aux réglages en ligne les feeds du fichier de départ qu'ils n'ont encore jamais reçus.
  * Les noms déjà proposés sont retenus (« seededFeeds ») : un feed supprimé ensuite ne revient pas.
  * @returns {{raw: object, added: string[]}} raw est l'objet d'origine si rien ne change
@@ -332,10 +349,20 @@ export function mergeSeedFeeds(live, seed) {
   const skip = new Set([...known, ...liveFeeds.map((f) => (typeof f?.name === 'string' ? f.name : ''))].map(lower));
   const toAdd = seedFeeds.filter((f) => !skip.has(lower(f.name)));
   const names = [...new Set([...known, ...seedFeeds.map((f) => f.name.trim())])];
-  if (!toAdd.length && names.length === known.length) return { raw: live, added: [] };
+  // Un feed du fichier de départ marqué d'une version plus haute (« seedVersion ») remplace celui
+  // du même nom en ligne : c'est ainsi qu'on fait évoluer un feed que le salon de réglages ne gère pas.
+  const replaced = [];
+  const feeds = liveFeeds.map((f) => {
+    const s = seedFeeds.find((x) => typeof f?.name === 'string' && lower(x.name) === lower(f.name));
+    if (!s || !Number.isFinite(s.seedVersion) || s.seedVersion <= (Number(f.seedVersion) || 0)) return f;
+    replaced.push(s.name.trim());
+    return structuredClone(s);
+  });
+  if (!toAdd.length && !replaced.length && names.length === known.length) return { raw: live, added: [], replaced: [] };
   return {
-    raw: { ...live, feeds: [...liveFeeds, ...structuredClone(toAdd)], seededFeeds: names },
+    raw: { ...live, feeds: [...feeds, ...structuredClone(toAdd)], seededFeeds: names },
     added: toAdd.map((f) => f.name.trim()),
+    replaced,
   };
 }
 

@@ -87,6 +87,10 @@ d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
   recherches se partagent le reste, donc chacune est relue deux fois moins souvent.
 - `"mainChannel": false` : rien dans le salon principal, seulement dans les salons des marques.
 - Une annonce n'apparaît qu'une fois par salon, même si deux feeds la trouvent.
+- `"sizes": ["XS", "S", "M", "L"]` sur un salon : seules ces tailles y arrivent (« M / 38 / 10 » compte
+  comme M ; chaussures, tailles enfant et « taille unique » sont écartées).
+- `"seedVersion": 2` : augmenter ce numéro dans `config.seed.json` remplace ce feed en ligne au
+  prochain démarrage (les autres feeds ne bougent pas).
 - Le salon de réglages ne règle que le premier feed actif : ce flux se règle dans `config.json`.
 
 Tu peux aussi modifier `config.json` à la main (voir [`config.example.json`](../config.example.json)) : il est relu automatiquement.
