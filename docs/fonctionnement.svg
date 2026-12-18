@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 430" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title id="t">Comment le bot fonctionne</title>
+  <desc id="d">Le catalogue Vinted est relu par une ronde d'une requête par seconde. Les annonces passent un filtre de fraîcheur puis une comparaison au prix moyen de leur marque, avant de partir en alerte sur Discord. Un salon de réglages pilote la ronde et une mémoire sur disque conserve les annonces vues et les prix moyens.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071318"/>
+      <stop offset="0.55" stop-color="#0b1622"/>
+      <stop offset="1" stop-color="#14132e"/>
+    </linearGradient>
+    <radialGradient id="glowTeal" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#14b8a6" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#5865f2" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#5865f2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#8b9cff"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#ffffff" fill-opacity="0.05"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#8b9cff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <clipPath id="frame"><rect width="1280" height="430" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="430" fill="url(#bg)"/>
+    <ellipse cx="120" cy="430" rx="460" ry="260" fill="url(#glowTeal)"/>
+    <ellipse cx="1180" cy="20" rx="460" ry="280" fill="url(#glowBlue)"/>
+    <rect width="1280" height="430" fill="url(#dots)"/>
+
+    <text x="44" y="52" font-size="13" font-weight="700" letter-spacing="2.2" fill="#93a1b1">DU CATALOGUE AU SALON DISCORD</text>
+
+    <!-- Flèches de la chaîne -->
+    <g stroke="#5eead4" stroke-width="2" fill="none" stroke-linecap="round">
+      <path d="M246 150 L284 150" marker-end="url(#arrow)"/>
+      <path d="M496 150 L534 150" marker-end="url(#arrow)"/>
+      <path d="M746 150 L784 150" marker-end="url(#arrow)"/>
+      <path d="M996 150 L1034 150" marker-end="url(#arrow)"/>
+    </g>
+
+    <!-- Étapes -->
+    <g>
+      <rect x="40" y="80" width="200" height="140" rx="16" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.14"/>
+      <circle cx="68" cy="110" r="13" fill="#2dd4bf" fill-opacity="0.18" stroke="#2dd4bf" stroke-opacity="0.7"/>
+      <text x="68" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#5eead4">1</text>
+      <text x="60" y="156" font-size="20" font-weight="800" fill="#ffffff">Catalogue Vinted</text>
+      <text x="60" y="182" font-size="14" fill="#a9b6c4">visiteur anonyme,</text>
+      <text x="60" y="201" font-size="14" fill="#a9b6c4">lecture seule</text>
+    </g>
+    <g>
+      <rect x="290" y="80" width="200" height="140" rx="16" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.14"/>
+      <circle cx="318" cy="110" r="13" fill="#2dd4bf" fill-opacity="0.18" stroke="#2dd4bf" stroke-opacity="0.7"/>
+      <text x="318" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#5eead4">2</text>
+      <text x="310" y="156" font-size="20" font-weight="800" fill="#ffffff">La ronde</text>
+      <text x="310" y="182" font-size="14" fill="#a9b6c4">1 requête par seconde,</text>
+      <text x="310" y="201" font-size="14" fill="#a9b6c4">un rayon après l'autre</text>
+    </g>
+    <g>
+      <rect x="540" y="80" width="200" height="140" rx="16" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.14"/>
+      <circle cx="568" cy="110" r="13" fill="#2dd4bf" fill-opacity="0.18" stroke="#2dd4bf" stroke-opacity="0.7"/>
+      <text x="568" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#5eead4">3</text>
+      <text x="560" y="156" font-size="20" font-weight="800" fill="#ffffff">Fraîcheur</text>
+      <text x="560" y="182" font-size="14" fill="#a9b6c4">moins de 3 minutes,</text>
+      <text x="560" y="201" font-size="14" fill="#a9b6c4">âge lu dans le numéro</text>
+    </g>
+    <g>
+      <rect x="790" y="80" width="200" height="140" rx="16" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.14"/>
+      <circle cx="818" cy="110" r="13" fill="#2dd4bf" fill-opacity="0.18" stroke="#2dd4bf" stroke-opacity="0.7"/>
+      <text x="818" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#5eead4">4</text>
+      <rect x="884" y="97" width="90" height="26" rx="13" fill="#059669" fill-opacity="0.9"/>
+      <text x="929" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">−20 % mini</text>
+      <text x="810" y="156" font-size="20" font-weight="800" fill="#ffffff">Prix moyen</text>
+      <text x="810" y="182" font-size="14" fill="#a9b6c4">mesuré par marque</text>
+      <text x="810" y="201" font-size="14" fill="#a9b6c4">et par rayon</text>
+    </g>
+    <g>
+      <rect x="1040" y="80" width="200" height="140" rx="16" fill="#5865f2" fill-opacity="0.28" stroke="#8b9cff" stroke-opacity="0.75"/>
+      <circle cx="1068" cy="110" r="13" fill="#8b9cff" fill-opacity="0.22" stroke="#8b9cff" stroke-opacity="0.8"/>
+      <text x="1068" y="115" text-anchor="middle" font-size="13" font-weight="800" fill="#c7ceff">5</text>
+      <text x="1060" y="156" font-size="20" font-weight="800" fill="#ffffff">Alerte Discord</text>
+      <text x="1060" y="182" font-size="14" fill="#c9d0f5">#all, #nike,</text>
+      <text x="1060" y="201" font-size="14" fill="#c9d0f5">#ralph-lauren</text>
+    </g>
+
+    <!-- Liaisons vers le bas -->
+    <path d="M390 296 L390 228" stroke="#8b9cff" stroke-width="2" fill="none" stroke-linecap="round" marker-end="url(#arrowBlue)"/>
+    <g stroke="#5eead4" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="3 7">
+      <path d="M640 228 L640 296" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+      <path d="M890 228 L890 296" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    </g>
+
+    <!-- Salon de réglages -->
+    <rect x="240" y="304" width="250" height="86" rx="14" fill="#5865f2" fill-opacity="0.16" stroke="#8b9cff" stroke-opacity="0.55"/>
+    <text x="262" y="338" font-size="17" font-weight="800" fill="#ffffff">Salon #commandes</text>
+    <text x="262" y="362" font-size="14" fill="#c9d0f5">menus et boutons, appliqués à chaud</text>
+
+    <!-- Mémoire -->
+    <rect x="540" y="304" width="450" height="86" rx="14" fill="#2dd4bf" fill-opacity="0.09" stroke="#2dd4bf" stroke-opacity="0.45"/>
+    <text x="562" y="338" font-size="17" font-weight="800" fill="#ffffff">Mémoire sur disque</text>
+    <text x="562" y="362" font-size="14" fill="#a9d6d0">annonces déjà vues · 375 prix moyens · réglages</text>
+
+    <!-- Hébergement -->
+    <text x="1240" y="352" text-anchor="end" font-size="14" font-weight="700" fill="#93a1b1">En ligne 24 h/24</text>
+    <text x="1240" y="372" text-anchor="end" font-size="13" fill="#6f7d8d">mise à jour à chaque envoi de code</text>
+
+    <rect x="0.5" y="0.5" width="1279" height="429" rx="24" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  </g>
+</svg>

@@ -59,24 +59,9 @@ lecture du code que le site envoie au navigateur. Voici ce qui en est ressorti.
 
 ## Comment ça marche
 
-```mermaid
-flowchart LR
-    V[("Catalogue Vinted<br/>visiteur anonyme")]
-    subgraph BOT["Bot Node.js, en ligne 24 h/24"]
-        direction TB
-        O["Ordonnanceur<br/>1 requête par seconde"]
-        F["Filtre fraîcheur<br/>âge estimé de l'annonce"]
-        P["Comparaison au prix moyen<br/>de la marque, dans ce rayon"]
-        M[("Mémoire<br/>annonces vues, prix moyens")]
-        O --> F --> P
-        P <--> M
-    end
-    A["Discord<br/>#all, #nike, #ralph-lauren"]
-    C["Discord #commandes<br/>menus et boutons"]
-    V -->|"un rayon après l'autre"| O
-    P -->|"−20 % ou mieux"| A
-    C -->|"réglages appliqués à chaud"| O
-```
+<p align="center">
+  <img src="docs/fonctionnement.svg" alt="Schéma : le catalogue Vinted est relu par une ronde, les annonces passent un filtre de fraîcheur puis la comparaison au prix moyen, avant de partir en alerte sur Discord" width="100%">
+</p>
 
 1. **Une session de visiteur.** Le site donne un jeton anonyme à tout visiteur. Le bot le demande, le
    garde 24 h et le renouvelle. Aucun compte, aucune connexion.
