@@ -1,0 +1,86 @@
+{
+  "_": "Raccourcis de catégories pour la commande add-feed. Chaque mot donne une liste d'identifiants de catégories Vinted par rayon. Une catégorie inclut toujours ses sous-catégories. Pour trouver un identifiant : node . categories <mot>",
+  "presets": {
+    "t-shirt": {
+      "aliases": ["tshirt", "t-shirts", "tee", "tee-shirt"],
+      "hommes": [77, 584],
+      "femmes": [221, 576]
+    },
+    "sweat": {
+      "aliases": ["sweats", "sweat-shirt", "sweatshirt", "hoodie", "hoodies", "sweat a capuche"],
+      "hommes": [1811, 267, 1812, 1814, 264, 585],
+      "femmes": [196, 192, 1066, 577]
+    },
+    "jogging": {
+      "aliases": ["joggings", "jogger", "joggers", "bas de survetement"],
+      "hommes": [1821, 583],
+      "femmes": [573]
+    },
+    "survetement": {
+      "title": "Survêtement",
+      "aliases": ["survetements", "ensemble", "tracksuit"],
+      "hommes": [582],
+      "femmes": [572]
+    },
+    "short": {
+      "aliases": ["shorts"],
+      "hommes": [80, 586],
+      "femmes": [15, 578]
+    },
+    "veste": {
+      "aliases": ["vestes", "manteau", "manteaux", "doudoune", "doudounes", "coupe-vent"],
+      "hommes": [1206, 581],
+      "femmes": [1037, 571]
+    },
+    "polo": {
+      "aliases": ["polos"],
+      "hommes": [5492]
+    },
+    "chemise": {
+      "aliases": ["chemises"],
+      "hommes": [536],
+      "femmes": [222]
+    },
+    "pull": {
+      "aliases": ["pulls", "maille", "cardigan", "cardigans"],
+      "hommes": [1813, 266, 265, 1815],
+      "femmes": [190, 191, 529, 194]
+    },
+    "jean": {
+      "aliases": ["jeans"],
+      "hommes": [257],
+      "femmes": [183]
+    },
+    "pantalon": {
+      "aliases": ["pantalons"],
+      "hommes": [34],
+      "femmes": [9]
+    },
+    "baskets": {
+      "aliases": ["basket", "sneakers", "sneaker"],
+      "hommes": [1242, 1452],
+      "femmes": [2632, 2630]
+    },
+    "vetements": {
+      "title": "Vêtements",
+      "aliases": ["vetement", "habits", "fringues"],
+      "hommes": [2050],
+      "femmes": [4]
+    },
+    "chaussures": {
+      "aliases": ["chaussure"],
+      "hommes": [1231],
+      "femmes": [16]
+    },
+    "accessoires": {
+      "aliases": ["accessoire"],
+      "hommes": [82],
+      "femmes": [1187]
+    },
+    "casquette": {
+      "aliases": ["casquettes", "bonnet", "bonnets", "chapeau"],
+      "hommes": [86],
+      "femmes": [88]
+    }
+  }
+}

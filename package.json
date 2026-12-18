@@ -1,0 +1,19 @@
+{
+  "name": "vinted-notifier",
+  "version": "1.0.0",
+  "description": "Alertes Discord pour les nouvelles annonces Vinted d'une marque vendues nettement sous leur prix moyen.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dry-run": "node src/index.js --dry-run",
+    "check": "node src/index.js --check",
+    "test-discord": "node src/index.js --test-discord",
+    "feeds": "node src/index.js feeds",
+    "test": "node --test"
+  }
+}

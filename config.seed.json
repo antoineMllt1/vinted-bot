@@ -1,0 +1,225 @@
+{
+  "requestIntervalMs": 1000,
+  "maxAgeSeconds": 180,
+  "feeds": [
+    {
+      "name": "Revente",
+      "brands": [
+        {
+          "name": "Nike",
+          "id": 53
+        },
+        {
+          "name": "Ralph Lauren",
+          "id": 88
+        },
+        {
+          "name": "Polo Ralph Lauren",
+          "id": 4273
+        },
+        {
+          "name": "adidas",
+          "id": 14
+        },
+        {
+          "name": "The North Face",
+          "id": 2319
+        },
+        {
+          "name": "Carhartt",
+          "id": 362
+        },
+        {
+          "name": "Carhartt WIP",
+          "id": 872289
+        },
+        {
+          "name": "Lacoste",
+          "id": 304
+        },
+        {
+          "name": "Stone Island",
+          "id": 73306
+        },
+        {
+          "name": "Jordan",
+          "id": 2703
+        },
+        {
+          "name": "Stüssy",
+          "id": 441
+        },
+        {
+          "name": "Supreme",
+          "id": 14969
+        },
+        {
+          "name": "Arc'teryx",
+          "id": 319730
+        },
+        {
+          "name": "Patagonia",
+          "id": 90804
+        },
+        {
+          "name": "Levi's",
+          "id": 10
+        },
+        {
+          "name": "Tommy Hilfiger",
+          "id": 94
+        },
+        {
+          "name": "C.P. Company",
+          "id": 73952
+        },
+        {
+          "name": "Burberry",
+          "id": 364
+        },
+        {
+          "name": "New Balance",
+          "id": 1775
+        },
+        {
+          "name": "Salomon",
+          "id": 15457
+        },
+        {
+          "name": "Dickies",
+          "id": 65
+        },
+        {
+          "name": "Moncler",
+          "id": 6539
+        },
+        {
+          "name": "Corteiz",
+          "id": 3036449
+        },
+        {
+          "name": "Champion",
+          "id": 7973
+        },
+        {
+          "name": "Asics",
+          "id": 1195
+        }
+      ],
+      "discount": 20,
+      "categories": [
+        {
+          "label": "T-shirt (Hommes)",
+          "ids": [77, 584]
+        },
+        {
+          "label": "T-shirt (Femmes)",
+          "ids": [221, 576]
+        },
+        {
+          "label": "Polo (Hommes)",
+          "ids": [5492]
+        },
+        {
+          "label": "Sweat (Hommes)",
+          "ids": [264, 267, 585, 1811, 1812, 1814]
+        },
+        {
+          "label": "Sweat (Femmes)",
+          "ids": [192, 196, 577, 1066]
+        },
+        {
+          "label": "Pull (Hommes)",
+          "ids": [265, 266, 1813, 1815]
+        },
+        {
+          "label": "Pull (Femmes)",
+          "ids": [190, 191, 194, 529]
+        },
+        {
+          "label": "Veste (Hommes)",
+          "ids": [581, 1206]
+        },
+        {
+          "label": "Veste (Femmes)",
+          "ids": [571, 1037]
+        },
+        {
+          "label": "Jogging (Hommes)",
+          "ids": [583, 1821]
+        },
+        {
+          "label": "Jogging (Femmes)",
+          "ids": [573]
+        },
+        {
+          "label": "Jean (Hommes)",
+          "ids": [257]
+        },
+        {
+          "label": "Jean (Femmes)",
+          "ids": [183]
+        },
+        {
+          "label": "Baskets (Hommes)",
+          "ids": [1242, 1452]
+        },
+        {
+          "label": "Baskets (Femmes)",
+          "ids": [2630, 2632]
+        }
+      ],
+      "channels": [
+        {
+          "name": "nike",
+          "brands": [
+            "Nike"
+          ],
+          "webhookEnv": "DISCORD_WEBHOOK_NIKE"
+        },
+        {
+          "name": "ralph-lauren",
+          "brands": [
+            "Ralph Lauren",
+            "Polo Ralph Lauren"
+          ],
+          "webhookEnv": "DISCORD_WEBHOOK_RALPH_LAUREN"
+        }
+      ]
+    },
+    {
+      "name": "Nike -20 %",
+      "brand": "Nike",
+      "brandId": 53,
+      "discount": 20,
+      "categories": [
+        {
+          "label": "T-shirt (Hommes)",
+          "ids": [77, 584]
+        },
+        {
+          "label": "T-shirt (Femmes)",
+          "ids": [221, 576]
+        },
+        {
+          "label": "Sweat (Hommes)",
+          "ids": [264, 267, 585, 1811, 1812, 1814]
+        },
+        {
+          "label": "Sweat (Femmes)",
+          "ids": [192, 196, 577, 1066]
+        },
+        {
+          "label": "Jogging (Hommes)",
+          "ids": [583, 1821]
+        },
+        {
+          "label": "Jogging (Femmes)",
+          "ids": [573]
+        }
+      ],
+      "enabled": false
+    }
+  ],
+  "referenceRefreshHours": 24
+}

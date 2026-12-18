@@ -1,0 +1,31 @@
+{
+  "requestIntervalMs": 1000,
+  "maxAgeSeconds": 180,
+  "feeds": [
+    {
+      "name": "Nike",
+      "brand": "Nike",
+      "brandId": 53,
+      "discount": 20,
+      "categories": [
+        { "label": "T-shirt (Hommes)", "ids": [77, 584] },
+        { "label": "T-shirt (Femmes)", "ids": [221, 576] },
+        { "label": "Sweat (Hommes)", "ids": [264, 267, 585, 1811, 1812, 1814] },
+        { "label": "Sweat (Femmes)", "ids": [192, 196, 577, 1066] },
+        { "label": "Jogging (Hommes)", "ids": [583, 1821] },
+        { "label": "Jogging (Femmes)", "ids": [573] }
+      ]
+    },
+    {
+      "name": "Revente",
+      "enabled": false,
+      "brands": [{ "name": "Ralph Lauren", "id": 88 }, { "name": "Lacoste", "id": 304 }, "Carhartt"],
+      "discount": 15,
+      "exclude": ["lot", "enfant"],
+      "categories": [
+        { "label": "Polo (Hommes)", "ids": [5492] },
+        { "label": "Chemise (Hommes)", "ids": [536] }
+      ]
+    }
+  ]
+}
