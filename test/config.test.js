@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Catalogs } from '../src/catalogs.js';
-import { ConfigError, buildSegments, parseConfig, parseDiscount, segmentKey } from '../src/config.js';
+import { ConfigError, buildSegments, mergeSeedFeeds, parseConfig, parseDiscount, segmentKey } from '../src/config.js';
 import { loadPresets, matchBrand, parseSections, resolveCategories } from '../src/feeds.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -244,10 +244,52 @@ test('salons par marque : adresse lue dans .env ou dans config.json, transmise a
   );
   const [seg] = buildSegments(c.feeds);
   assert.deepEqual(seg.channels, [
-    { name: 'nike', brands: ['nike'], webhookEnv: 'DISCORD_WEBHOOK_NIKE', webhookUrl: `${url}1` },
-    { name: 'ralph lauren + polo ralph lauren', brands: ['ralph lauren', 'polo ralph lauren'], webhookEnv: '', webhookUrl: url },
-    { name: 'lacoste', brands: ['lacoste'], webhookEnv: 'ABSENTE', webhookUrl: '' },
+    { name: 'nike', brands: ['nike'], webhookEnv: 'DISCORD_WEBHOOK_NIKE', webhookUrl: `${url}1`, channelEnv: '', channelId: '' },
+    { name: 'ralph lauren + polo ralph lauren', brands: ['ralph lauren', 'polo ralph lauren'], webhookEnv: '', webhookUrl: url, channelEnv: '', channelId: '' },
+    { name: 'lacoste', brands: ['lacoste'], webhookEnv: 'ABSENTE', webhookUrl: '', channelEnv: '', channelId: '' },
   ]);
   assert.throws(() => parseConfig({ feeds: [{ brand: 'Nike', categories: [1], channels: [{ brands: [] }] }] }, {}), /au moins une marque/);
   assert.throws(() => parseConfig({ feeds: [{ brand: 'Nike', categories: [1], channels: [{ brands: ['Nike'], webhookEnv: 'pas bon' }] }] }, {}), /nom de variable invalide/);
+});
+
+test('flux complet : sans catégorie en mode « toutes les annonces », prioritaire, salon du bot lu dans .env', () => {
+  const raw = {
+    feeds: [
+      {
+        name: 'Flux',
+        discount: 0,
+        maxPrice: 30,
+        fast: true,
+        mainChannel: false,
+        brands: [{ name: 'Nike', id: 53 }, { name: 'Under Armour', id: 52035 }],
+        channels: [{ name: 'under-armour', brands: ['Under Armour'], channelEnv: 'SALON_UA' }],
+      },
+    ],
+  };
+  const c = parseConfig(raw, { SALON_UA: '123456789012345678' });
+  const [seg] = buildSegments(c.feeds);
+  assert.deepEqual(seg.catalogIds, []);
+  assert.deepEqual(seg.brandIds, [53, 52035]);
+  assert.equal(seg.label, 'toutes catégories');
+  assert.equal(seg.postAll, true);
+  assert.equal(seg.fast, true);
+  assert.equal(seg.mainChannel, false);
+  assert.equal(seg.maxPrice, 30);
+  assert.equal(seg.channels[0].channelId, '123456789012345678');
+  // Une remise sans catégorie n'a pas de sens : refusé clairement.
+  assert.throws(() => parseConfig({ feeds: [{ ...raw.feeds[0], discount: 20 }] }), ConfigError);
+  assert.throws(() => parseConfig({ feeds: [{ ...raw.feeds[0], channels: [{ brands: ['Nike'], channelEnv: 'pas bon' }] }] }), ConfigError);
+});
+
+test('réglages de départ : un nouveau feed arrive en ligne une seule fois, sans écraser les réglages', () => {
+  const live = { requestIntervalMs: 1000, feeds: [{ name: 'Revente', maxPrice: 28 }] };
+  const seed = { feeds: [{ name: 'Revente', maxPrice: 0 }, { name: 'Flux', discount: 0 }] };
+  const first = mergeSeedFeeds(live, seed);
+  assert.deepEqual(first.added, ['Flux']);
+  assert.deepEqual(first.raw.feeds.map((f) => [f.name, f.maxPrice]), [['Revente', 28], ['Flux', undefined]]);
+  assert.deepEqual(first.raw.seededFeeds, ['Revente', 'Flux']);
+  // Déjà proposé : rien ne change, même si on l'a supprimé depuis.
+  assert.equal(mergeSeedFeeds(first.raw, seed).raw, first.raw);
+  const removed = { ...first.raw, feeds: first.raw.feeds.slice(0, 1) };
+  assert.deepEqual(mergeSeedFeeds(removed, seed).added, []);
 });

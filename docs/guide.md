@@ -70,6 +70,24 @@ Autres commandes : `node . feeds` (liste), `node . remove-feed --name "Ralph Lau
 
 Chaque annonce part dans le salon principal (`DISCORD_WEBHOOK_URL`) **et** dans le salon de sa marque.
 `webhookEnv` est le nom de la ligne du fichier `.env` qui contient l'adresse du webhook de ce salon.
+Sans webhook, `"channelEnv": "DISCORD_CHANNEL_..."` désigne l'identifiant d'un salon où le bot Discord
+écrit lui-même (il lui faut alors `DISCORD_BOT_TOKEN`).
+
+**Un flux complet, le plus vite possible.** Un deuxième feed peut poster toutes les nouvelles annonces
+d'une ou plusieurs marques, tous rayons confondus, sous un prix maximum :
+
+```json
+{ "name": "Flux", "discount": 0, "maxPrice": 30, "fast": true, "mainChannel": false,
+  "brands": [{ "name": "Nike", "id": 53 }, { "name": "Under Armour", "id": 52035 }],
+  "channels": [{ "name": "nike", "brands": ["Nike"], "webhookEnv": "DISCORD_WEBHOOK_NIKE" }] }
+```
+
+- Sans `categories` : toutes les catégories (possible seulement avec `"discount": 0`).
+- `"fast": true` : ce feed est relu au moins une requête sur deux (toutes les ~2 s) ; les autres
+  recherches se partagent le reste, donc chacune est relue deux fois moins souvent.
+- `"mainChannel": false` : rien dans le salon principal, seulement dans les salons des marques.
+- Une annonce n'apparaît qu'une fois par salon, même si deux feeds la trouvent.
+- Le salon de réglages ne règle que le premier feed actif : ce flux se règle dans `config.json`.
 
 Tu peux aussi modifier `config.json` à la main (voir [`config.example.json`](../config.example.json)) : il est relu automatiquement.
 
@@ -107,7 +125,8 @@ disque persistant.
 - Variable `DATA_DIR` = dossier du disque persistant (par exemple `/data`). `config.json` et la mémoire
   du bot (annonces déjà vues, prix moyens) y sont gardés d'un déploiement à l'autre. Au premier
   lancement, `config.seed.json` y est copié comme réglages de départ ; ensuite, c'est le salon de
-  réglages Discord qui les modifie.
+  réglages Discord qui les modifie. Un feed ajouté plus tard à `config.seed.json` (nom encore jamais
+  vu) est ajouté une fois aux réglages en ligne au démarrage suivant, sans toucher aux autres.
 - Les secrets de `.env` (webhooks, jeton du bot, identifiant du salon de réglages) se mettent dans les
   variables du service, jamais dans le dépôt.
 - Un seul bot à la fois : s'il tourne en ligne, n'utilise plus `start-bot.cmd` sur ton PC, sinon chaque

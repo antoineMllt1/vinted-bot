@@ -219,6 +219,40 @@
         }
       ],
       "enabled": false
+    },
+    {
+      "name": "Flux",
+      "discount": 0,
+      "maxPrice": 30,
+      "fast": true,
+      "mainChannel": false,
+      "brands": [
+        {
+          "name": "Nike",
+          "id": 53
+        },
+        {
+          "name": "Under Armour",
+          "id": 52035
+        }
+      ],
+      "categories": [],
+      "channels": [
+        {
+          "name": "nike",
+          "brands": [
+            "Nike"
+          ],
+          "webhookEnv": "DISCORD_WEBHOOK_NIKE"
+        },
+        {
+          "name": "under-armour",
+          "brands": [
+            "Under Armour"
+          ],
+          "channelEnv": "DISCORD_CHANNEL_UNDER_ARMOUR"
+        }
+      ]
     }
   ],
   "referenceRefreshHours": 24

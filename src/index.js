@@ -12,7 +12,7 @@
 //   node . brands <nom>            cherche une marque Vinted
 
 import { existsSync, unwatchFile, watchFile } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -26,6 +26,7 @@ import {
   loadConfig,
   loadDotEnv,
   parseConfig,
+  mergeSeedFeeds,
   parseDiscount,
   readRawConfig,
   writeRawConfig,
@@ -401,8 +402,16 @@ class Router {
       const routes = [];
       for (const ch of seg.channels ?? []) {
         try {
-          if (!ch.webhookUrl) throw new Error(ch.webhookEnv ? `la variable ${ch.webhookEnv} est absente du fichier .env` : 'aucune adresse de webhook');
-          routes.push({ brands: new Set(ch.brands.map(normalize)), sender: this._sender(resolveDestination({ webhookUrl: ch.webhookUrl })) });
+          let dest;
+          if (ch.webhookUrl) dest = resolveDestination({ webhookUrl: ch.webhookUrl });
+          else if (ch.channelId) {
+            if (!discord.botToken) throw new Error('DISCORD_BOT_TOKEN est absent : le bot ne peut pas écrire dans ce salon');
+            dest = resolveDestination({ botToken: discord.botToken, channelId: ch.channelId });
+          } else {
+            const missing = ch.webhookEnv || ch.channelEnv;
+            throw new Error(missing ? `la variable ${missing} est absente du fichier .env` : 'aucune adresse de webhook ni aucun salon');
+          }
+          routes.push({ brands: new Set(ch.brands.map(normalize)), sender: this._sender(dest) });
         } catch (err) {
           this.log.error(`Feed « ${seg.feedName} », salon « ${ch.name} » : ${err.message} — ce salon est ignoré.`);
         }
@@ -412,9 +421,9 @@ class Router {
     if (!this.default) this.default = [...this.bySegment.values()][0] ?? null;
   }
 
-  /** Envoie dans le salon du feed, puis dans chaque salon réservé à la marque de l'annonce. */
+  /** Envoie dans le salon du feed (sauf « mainChannel: false »), puis dans chaque salon réservé à la marque. */
   send(seg, entry, brand = '') {
-    const main = this.bySegment.get(seg.key) ?? this.default;
+    const main = seg.mainChannel === false ? null : (this.bySegment.get(seg.key) ?? this.default);
     const targets = new Set(main ? [main] : []);
     const b = normalize(brand);
     for (const route of this.routes.get(seg.key) ?? []) if (route.brands.has(b)) targets.add(route.sender);
@@ -614,7 +623,11 @@ async function cmdRun({ dryRun }) {
       getStatus: () => {
         const s = engine.summary();
         const refs = s.references ? ` · prix moyens prêts : ${s.referencesReady}/${s.references}` : '';
-        return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s${refs}`;
+        const others = s.segments - s.fastSegments;
+        const pace = s.fastSegments
+          ? `flux prioritaire relu toutes les ~${s.fastSeconds} s${others ? ` · ${others} autre(s) recherche(s), chacune toutes les ~${s.cycleSeconds} s` : ''}`
+          : `${s.segments} recherche(s), chacune rafraîchie toutes les ~${s.cycleSeconds} s`;
+        return `${s.notified} alerte(s) envoyée(s) depuis le lancement · ${pace}${refs}`;
       },
     });
     try {
@@ -718,6 +731,21 @@ async function main() {
     if (!existsSync(configPath(DATA_ROOT)) && existsSync(SEED_FILE)) {
       await copyFile(SEED_FILE, configPath(DATA_ROOT));
       out(`Réglages de départ copiés dans ${DATA_ROOT}.`);
+    }
+    // Un feed ajouté aux réglages de départ après coup arrive aussi en ligne, une seule fois.
+    try {
+      const live = await readRawConfig(DATA_ROOT);
+      const seed = existsSync(SEED_FILE) ? JSON.parse(await readFile(SEED_FILE, 'utf8')) : null;
+      if (live && seed) {
+        const { raw, added } = mergeSeedFeeds(live, seed);
+        if (raw !== live) {
+          parseConfig(raw, process.env); // jamais de réglages invalides écrits sur le disque
+          await writeRawConfig(DATA_ROOT, raw);
+          if (added.length) out(`Nouveau(x) feed(s) repris des réglages de départ : ${added.join(', ')}.`);
+        }
+      }
+    } catch (err) {
+      out(`Réglages de départ non fusionnés (${err.message}) : les réglages actuels sont gardés.`);
     }
   }
   switch (command) {

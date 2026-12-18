@@ -192,3 +192,15 @@ test('404 (webhook supprimé) : pas de boucle de nouveaux essais', async () => {
   assert.match(errors[0], /10015/);
   assert.ok(!errors[0].includes('abc-DEF_123'), 'le jeton du webhook ne doit pas apparaître dans les journaux');
 });
+
+test('DiscordSender : une annonce déjà passée par ce salon n\'est pas renvoyée', async () => {
+  const { impl, calls } = fakeFetch([response(200, { body: { id: '1' } })]);
+  const sender = new DiscordSender(resolveDestination({ webhookUrl: WEBHOOK }), { log: silent, fetchImpl: impl });
+  sender.enqueue({ embed: embed('a'), meta: { id: 1 } });
+  sender.enqueue({ embed: embed('a bis'), meta: { id: 1 } });
+  sender.enqueue({ embed: embed('b'), meta: { id: 2 } });
+  await sender.flush(2000);
+  const titles = calls.flatMap((c) => c.body.embeds.map((e) => e.title));
+  assert.deepEqual(titles, ['a', 'b']);
+  assert.equal(sender.stats.duplicates, 1);
+});

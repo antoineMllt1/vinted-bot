@@ -424,3 +424,32 @@ test('les prix moyens se calculent marque par marque : la première marque couvr
   const t = setup({ segments: [two('a', [77]), two('b', [1821])] });
   assert.deepEqual([...t.engine.units.keys()], ['a-nike', 'b-nike', 'a-rl', 'b-rl']);
 });
+
+test('feed prioritaire : relu au moins une requête sur deux, même avec d\'autres recherches en cours', async () => {
+  const slow = Array.from({ length: 6 }, (_, i) => segment({ key: `slow${i}`, feedName: 'Revente', postAll: true, discount: 0, catalogIds: [100 + i] }));
+  const fast = segment({ key: 'fast', feedName: 'Flux', postAll: true, discount: 0, fast: true, catalogIds: [], maxPrice: 30 });
+  const t = setup({ segments: [...slow, fast] });
+  t.client.listings.set(53, []);
+  await t.run(30);
+  const start = t.client.calls.length;
+  await t.run(40);
+  const polls = t.client.calls.slice(start).filter((c) => c.priceTo !== undefined && c.brandIds);
+  const fastPolls = polls.filter((c) => c.catalogIds.length === 0);
+  assert.ok(fastPolls.length >= 18, `flux prioritaire relu ${fastPolls.length} fois en 40 s`);
+  assert.ok(polls.length - fastPolls.length >= 10, 'les autres recherches continuent');
+  // Assez de variantes de prix pour ne jamais retomber sur une réponse en cache.
+  assert.equal(new Set(fastPolls.map((c) => c.priceTo)).size, fastPolls.length);
+  assert.ok(fastPolls.every((c) => c.priceTo >= 30 && c.priceTo < 40));
+  assert.equal(t.engine.summary().fastSegments, 1);
+});
+
+test('une même annonce peut partir dans deux feeds différents, mais une seule fois par feed', async () => {
+  const a = segment({ key: 'a', feedName: 'Revente', postAll: true, discount: 0 });
+  const b = segment({ key: 'b', feedName: 'Flux', postAll: true, discount: 0, catalogIds: [] });
+  const t = setup({ segments: [a, b] });
+  t.client.listings.set(53, []);
+  await t.run(20);
+  t.client.listings.get(53).unshift(makeItem(t.client.frontierId() - 1, 12));
+  await t.run(10);
+  assert.deepEqual(t.alerts.map((x) => x.seg.feedName).sort(), ['Flux', 'Revente']);
+});

@@ -191,6 +191,12 @@ export class Engine {
     const units = [...this.units.values()];
     const ready = all.filter((rt) => this.pricing(rt));
     const canPoll = ready.length > 0 && this._ageReady(now);
+    // Feeds prioritaires (« fast ») : relus au moins toutes les deux requêtes, avant tout le reste.
+    const fastDue = canPoll ? ready.filter((rt) => rt.seg.fast && now - rt.lastPollAt >= 2 * this.intervalMs() - 50) : [];
+    if (fastDue.length) {
+      const rt = fastDue.reduce((a, b) => (b.lastPollAt < a.lastPollAt ? b : a));
+      return { kind: 'poll', rt, run: () => this._poll(rt, ready.length) };
+    }
     // Prix moyens manquants : en priorité tant que rien n'est surveillé, puis une requête
     // sur deux, pour que la veille des marques déjà prêtes ne s'arrête pas.
     if (!canPoll || this.ticks % 2 === 0) {
@@ -361,7 +367,8 @@ export class Engine {
   async _poll(rt, readyCount) {
     const { seg } = rt;
     const pricing = this.pricing(rt);
-    const keys = this._keyCount(readyCount);
+    // Un feed prioritaire peut être relu à chaque requête : assez de variantes pour ce rythme-là.
+    const keys = this._keyCount(seg.fast ? 1 : readyCount);
     const k = rt.keyIndex % keys;
     rt.keyIndex = k + 1;
     rt.lastPollAt = this.now();
@@ -443,8 +450,11 @@ export class Engine {
     const ageSeconds = this.frontier.ageSeconds(item.id, at);
     if (ageSeconds === null) return { ok: false, reason: 'ancienneté inconnue' };
     if (ageSeconds > maxAge) return { ok: false, reason: 'trop ancienne' };
-    if (this.notified.has(item.id)) return { ok: false, reason: 'déjà notifiée' };
-    this.notified.set(item.id, at);
+    // Une annonce part une fois par feed : deux feeds différents (bonnes affaires, flux complet)
+    // peuvent chacun la poster dans leurs salons.
+    const notifiedKey = `${seg.feedName}\u0000${item.id}`;
+    if (this.notified.has(notifiedKey)) return { ok: false, reason: 'déjà notifiée' };
+    this.notified.set(notifiedKey, at);
     if (this.notified.size > NOTIFIED_MEMORY) {
       for (const id of this.notified.keys()) {
         this.notified.delete(id);
@@ -472,9 +482,16 @@ export class Engine {
     const now = this.now();
     const ready = this._readySegments(now);
     const units = [...this.units.values()];
-    const cycleSec = (this.intervalMs() / 1000) * Math.max(1, ready.length);
+    const fast = ready.filter((rt) => rt.seg.fast).length;
+    const slow = ready.length - fast;
+    const interval = this.intervalMs() / 1000;
+    // Les feeds prioritaires prennent une requête sur deux ; les autres se partagent le reste.
+    const cycleSec = fast ? interval * Math.max(1, slow) * 2 : interval * Math.max(1, ready.length);
+    const fastSec = fast ? (slow ? 2 * interval : interval * fast) : 0;
     return {
       segments: this.rt.size,
+      fastSegments: fast,
+      fastSeconds: Math.round(fastSec * 10) / 10,
       ready: ready.length,
       cycleSeconds: Math.round(cycleSec * 10) / 10,
       keysPerSegment: this._keyCount(ready.length),

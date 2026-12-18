@@ -115,10 +115,17 @@ function parseFeed(f, i, names, env = {}) {
   if (names.has(name.toLowerCase())) throw new ConfigError(`Deux feeds portent le même nom « ${name} ».`);
   names.add(name.toLowerCase());
 
-  if (!Array.isArray(f.categories) || f.categories.length === 0) {
-    throw new ConfigError(`${where}.categories doit lister au moins une catégorie (identifiants Vinted).`);
+  // Sans catégorie : toutes les annonces de la marque, quel que soit le rayon. Possible seulement
+  // en mode « toutes les annonces » (remise 0) : un prix moyen n'a de sens que dans un rayon donné.
+  const discount = parseDiscount(f.discount, `${where}.discount`);
+  const noCategories = f.categories === undefined || (Array.isArray(f.categories) && f.categories.length === 0);
+  if (noCategories && discount !== 0) {
+    throw new ConfigError(`${where}.categories doit lister au moins une catégorie (identifiants Vinted), sauf en mode « toutes les annonces » (discount 0).`);
   }
-  const categories = f.categories.map((c, j) => {
+  if (!noCategories && !Array.isArray(f.categories)) {
+    throw new ConfigError(`${where}.categories doit être une liste de catégories (identifiants Vinted).`);
+  }
+  const categories = (noCategories ? [] : f.categories).map((c, j) => {
     const at = `${where}.categories[${j}]`;
     if (c && typeof c === 'object' && !Array.isArray(c)) {
       return {
@@ -139,8 +146,9 @@ function parseFeed(f, i, names, env = {}) {
   }
 
   // Salons supplémentaires par marque : l'annonce part dans le salon du feed ET dans chaque
-  // salon dont la liste contient sa marque. L'adresse vient de config.json ("webhookUrl")
-  // ou, mieux, d'une variable du fichier .env ("webhookEnv").
+  // salon dont la liste contient sa marque. Destination : un webhook (« webhookUrl », ou mieux
+  // « webhookEnv », nom d'une variable du fichier .env), ou un salon où le bot Discord écrit
+  // lui-même (« channelId », ou « channelEnv »).
   const channels = (f.channels ?? []).map((c, k) => {
     const at = `${where}.channels[${k}]`;
     if (!Array.isArray(f.channels) || !c || typeof c !== 'object') throw new ConfigError(`${at} : attendu { "brands": [...], "webhookEnv": "..." }.`);
@@ -149,7 +157,10 @@ function parseFeed(f, i, names, env = {}) {
     const webhookEnv = typeof c.webhookEnv === 'string' ? c.webhookEnv.trim() : '';
     if (webhookEnv && !/^[A-Z][A-Z0-9_]*$/.test(webhookEnv)) throw new ConfigError(`${at}.webhookEnv : nom de variable invalide.`);
     const webhookUrl = (typeof c.webhookUrl === 'string' && c.webhookUrl.trim()) || (webhookEnv && env[webhookEnv]) || '';
-    return { name: typeof c.name === 'string' && c.name.trim() ? c.name.trim() : list.join(' + '), brands: list, webhookEnv, webhookUrl };
+    const channelEnv = typeof c.channelEnv === 'string' ? c.channelEnv.trim() : '';
+    if (channelEnv && !/^[A-Z][A-Z0-9_]*$/.test(channelEnv)) throw new ConfigError(`${at}.channelEnv : nom de variable invalide.`);
+    const channelId = String(c.channelId ?? '').trim() || String((channelEnv && env[channelEnv]) || '').trim();
+    return { name: typeof c.name === 'string' && c.name.trim() ? c.name.trim() : list.join(' + '), brands: list, webhookEnv, webhookUrl, channelEnv, channelId };
   });
 
   // États acceptés, vérifiés par le bot sur chaque annonce (le prix moyen, lui, reste calculé
@@ -166,8 +177,12 @@ function parseFeed(f, i, names, env = {}) {
     conditions,
     disabledBrands: wordList(f.disabledBrands, `${where}.disabledBrands`),
     enabled: f.enabled !== false,
-    discount: parseDiscount(f.discount, `${where}.discount`),
+    discount,
     categories,
+    // « fast » : interrogé en priorité (au moins une requête sur deux) ; « mainChannel: false » :
+    // pas d'envoi dans le salon principal, seulement dans les salons par marque.
+    fast: f.fast === true,
+    mainChannel: f.mainChannel !== false,
     statusIds,
     reference,
     minPrice: num(f.minPrice, 0, { min: 0, max: 100000, name: `${where}.minPrice` }),
@@ -241,6 +256,8 @@ export function buildSegments(feeds, { labelFor } = {}) {
       key,
       discount: feed.discount,
       postAll: feed.discount === 0,
+      fast: feed.fast,
+      mainChannel: feed.mainChannel,
       reference: feed.reference,
       minPrice: feed.minPrice,
       maxPrice: feed.maxPrice,
@@ -267,7 +284,7 @@ export function buildSegments(feeds, { labelFor } = {}) {
       const labels = feed.categories.map(labelOf);
       add(feed, {
         feedName: feed.name,
-        label: labels.length <= 4 ? labels.join(' + ') : `${labels.length} groupes de catégories`,
+        label: !labels.length ? 'toutes catégories' : labels.length <= 4 ? labels.join(' + ') : `${labels.length} groupes de catégories`,
         brandIds: brands.map((b) => b.id).sort((a, b) => a - b),
         brands: brands.map((b) => b.name).filter(Boolean),
         catalogIds: [...new Set(feed.categories.flatMap((c) => c.ids))].sort((a, b) => a - b),
@@ -301,6 +318,26 @@ export function buildSegments(feeds, { labelFor } = {}) {
 }
 
 export const configPath = (root) => resolve(root, 'config.json');
+
+/**
+ * Ajoute aux réglages en ligne les feeds du fichier de départ qu'ils n'ont encore jamais reçus.
+ * Les noms déjà proposés sont retenus (« seededFeeds ») : un feed supprimé ensuite ne revient pas.
+ * @returns {{raw: object, added: string[]}} raw est l'objet d'origine si rien ne change
+ */
+export function mergeSeedFeeds(live, seed) {
+  const seedFeeds = (Array.isArray(seed?.feeds) ? seed.feeds : []).filter((f) => f && typeof f.name === 'string' && f.name.trim());
+  const liveFeeds = Array.isArray(live?.feeds) ? live.feeds : [];
+  const known = Array.isArray(live?.seededFeeds) ? live.seededFeeds.filter((n) => typeof n === 'string') : [];
+  const lower = (n) => n.trim().toLowerCase();
+  const skip = new Set([...known, ...liveFeeds.map((f) => (typeof f?.name === 'string' ? f.name : ''))].map(lower));
+  const toAdd = seedFeeds.filter((f) => !skip.has(lower(f.name)));
+  const names = [...new Set([...known, ...seedFeeds.map((f) => f.name.trim())])];
+  if (!toAdd.length && names.length === known.length) return { raw: live, added: [] };
+  return {
+    raw: { ...live, feeds: [...liveFeeds, ...structuredClone(toAdd)], seededFeeds: names },
+    added: toAdd.map((f) => f.name.trim()),
+  };
+}
 
 export async function readRawConfig(root) {
   const file = configPath(root);

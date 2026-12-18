@@ -13,6 +13,7 @@ const API = 'https://discord.com/api/v10';
 const MAX_EMBEDS = 10;
 const MAX_EMBED_CHARS = 6000;
 const MAX_QUEUE = 500;
+const RECENT_IDS = 5000; // annonces déjà remises à ce salon, pour ne jamais l'envoyer deux fois
 const MAX_ATTEMPTS = 6;
 const REQUEST_TIMEOUT_MS = 10_000;
 const WEBHOOK_RE =
@@ -103,8 +104,9 @@ export class DiscordSender {
     this.blockedUntil = 0;
     this.draining = false;
     this.closed = false;
-    this.stats = { sent: 0, messages: 0, dropped: 0, rateLimited: 0 };
+    this.stats = { sent: 0, messages: 0, dropped: 0, rateLimited: 0, duplicates: 0 };
     this._idle = [];
+    this.recent = new Set();
   }
 
   /**
@@ -113,6 +115,17 @@ export class DiscordSender {
    */
   enqueue(entry) {
     if (this.closed) return;
+    // Deux feeds peuvent viser le même salon (bonnes affaires + flux complet) : une annonce n'y
+    // apparaît qu'une fois.
+    const id = entry.meta?.id;
+    if (id !== undefined && id !== null) {
+      if (this.recent.has(id)) {
+        this.stats.duplicates++;
+        return;
+      }
+      this.recent.add(id);
+      if (this.recent.size > RECENT_IDS) this.recent.delete(this.recent.values().next().value);
+    }
     if (this.queue.length >= MAX_QUEUE) {
       this.queue.shift();
       this.stats.dropped++;
